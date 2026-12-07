@@ -1,0 +1,66 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Required check on PRs: no credentials, personal data or media in the change.
+  repo-hygiene:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check the PR's changes
+        env:
+          BASE: ${{ github.base_ref }}
+        run: tools/check-hygiene.sh --range "origin/${BASE}...HEAD"
+
+  go:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: 1.27.3
+          cache: false
+      - name: gofmt, go vet, go test
+        run: |
+          test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
+          go vet ./...
+          go test ./...
+
+  # The image prepares a real (generated) clip with its own ffmpeg and packager.
+  image:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker build -t shelf-prepare .
+      - name: Prepare a 2-second clip and verify it
+        run: |
+          docker run --rm --entrypoint bash shelf-prepare -c '
+            set -euo pipefail
+            mkdir -p /tmp/in /tmp/shelf
+            ffmpeg -v error -f lavfi -i testsrc=duration=2:size=640x360:rate=25 -f lavfi -i sine=duration=2 \
+              -c:v libx264 -c:a aac -shortest "/tmp/in/Test Clip.mp4"
+            SHELF=/tmp/shelf /tools/run_prepare.sh "/tmp/in/Test Clip.mp4"
+            /tools/bin/shelfvideo verify "/tmp/shelf/Test Clip.shelfvideo"'
