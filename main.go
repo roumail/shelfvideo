@@ -1,12 +1,9 @@
-// kidsvideo: the .kidsvideo container, the only format the app adds. Format 2
-// is an uncompressed ustar archive of kidsvideo.json ({"format":2,"title":…,"source":…},
-// always first), "<Title>.mpd", poster.jpg, audio.mp4 and video.mp4; the app
-// reads the parts straight out of it (app/local-scheme.js) and refuses files
-// made by older tools, which have no kidsvideo.json.
+// shelfvideo: the container the apps add, described in docs/format.md. Its
+// names and format number are in format.json.
 //
-//	kidsvideo prepare [--dest DIR] <videos and folders…>   source videos -> "DIR/<Title>.kidsvideo" (prepare.go)
-//	kidsvideo pack <prepared-parts-folder>   "<dir>/Frozen 2" -> "<dir>/Frozen 2.kidsvideo"
-//	kidsvideo verify <file.kidsvideo>        checks it the way the app reads it
+//	shelfvideo prepare [--dest DIR] <videos and folders…>   source videos -> "DIR/<Title>.shelfvideo" (prepare.go)
+//	shelfvideo pack <prepared-parts-folder>   "<dir>/Frozen 2" -> "<dir>/Frozen 2.shelfvideo"
+//	shelfvideo verify <file.shelfvideo>       checks it the way the apps read it
 //
 // Packing the same parts always gives the same bytes: every header has the
 // same time and owner.
@@ -15,20 +12,43 @@ package main
 import (
 	"archive/tar"
 	"bytes"
+	_ "embed"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
-const (
-	ext    = ".kidsvideo"
-	meta   = "kidsvideo.json"
-	format = 2
-)
+//go:embed format.json
+var formatJSON []byte
+
+// The first extension and header are what gets written; the others are only read.
+var container = func() (c struct {
+	Format     int      `json:"format"`
+	Extensions []string `json:"extensions"`
+	Headers    []string `json:"headers"`
+}) {
+	if err := json.Unmarshal(formatJSON, &c); err != nil || c.Format == 0 || len(c.Extensions) == 0 || len(c.Headers) == 0 {
+		panic(fmt.Sprintf("format.json: %v", err))
+	}
+	return c
+}()
+
+var ext = container.Extensions[0]
+
+func isContainer(name string) bool {
+	name = strings.ToLower(name)
+	return slices.ContainsFunc(container.Extensions, func(e string) bool { return strings.HasSuffix(name, e) })
+}
+
+func readHeader(h *tar.Header, r io.Reader) (m metadata, ok bool) {
+	ok = slices.Contains(container.Headers, h.Name) && json.NewDecoder(r).Decode(&m) == nil && m.Format == container.Format
+	return m, ok
+}
 
 // Source: the original's fingerprint (shelf.go), set by prepare; empty in
 // files packed by hand or made before it.
@@ -44,7 +64,7 @@ func main() {
 	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
 }
 
-const usage = "usage: kidsvideo prepare [--dest DIR] [--title T] [--series NAME] [--dry-run] <videos and folders…> | kidsvideo pack <prepared-parts-folder> | kidsvideo verify <file.kidsvideo>"
+var usage = "usage: shelfvideo prepare [--dest DIR] [--title T] [--series NAME] [--dry-run] <videos and folders…> | shelfvideo pack <prepared-parts-folder> | shelfvideo verify <file" + ext + ">"
 
 func run(args []string, stdout, stderr io.Writer) int {
 	return runWith(args, stdout, stderr, realTools())
@@ -79,7 +99,7 @@ const maxTitle = 95
 
 func pack(dir string) (string, error) { return packWith(dir, "") }
 
-// packWith: pack, naming the original (source) in kidsvideo.json.
+// packWith: pack, naming the original (source) in the header.
 func packWith(dir, source string) (string, error) {
 	dir = filepath.Clean(dir)
 	title := filepath.Base(dir)
@@ -94,7 +114,7 @@ func packWith(dir, source string) (string, error) {
 	}
 	out := filepath.Join(filepath.Dir(dir), title+ext)
 	tmp := out + ".partial"
-	if err := writeArchive(tmp, dir, metadata{Format: format, Title: title, Source: source}, names); err != nil {
+	if err := writeArchive(tmp, dir, metadata{Format: container.Format, Title: title, Source: source}, names); err != nil {
 		os.Remove(tmp)
 		return "", err
 	}
@@ -112,7 +132,7 @@ func writeArchive(path, dir string, m metadata, names []string) error {
 		return err
 	}
 	body = append(body, '\n')
-	if err := writeEntry(f, meta, int64(len(body)), bytes.NewReader(body)); err != nil {
+	if err := writeEntry(f, container.Headers[0], int64(len(body)), bytes.NewReader(body)); err != nil {
 		return err
 	}
 	for _, name := range names {
@@ -154,7 +174,7 @@ func writeEntry(w io.Writer, name string, size int64, body io.Reader) error {
 
 // ustarHeader: a plain ustar header for a regular file, with the same time
 // and owner every time. Written here rather than by archive/tar, which refuses
-// names that aren't ASCII in ustar; the name is UTF-8, as the app reads it.
+// names that aren't ASCII in ustar; the name is UTF-8, as the apps read it.
 // The name fits: at most 99 bytes (maxTitle).
 func ustarHeader(name string, size int64) []byte {
 	h := make([]byte, 512)
@@ -178,7 +198,7 @@ func ustarHeader(name string, size int64) []byte {
 
 func verify(path string) (string, error) {
 	name := filepath.Base(path)
-	if !strings.HasSuffix(strings.ToLower(name), ext) {
+	if !isContainer(name) {
 		return "", fmt.Errorf("%s isn't a %s file", name, ext)
 	}
 	f, err := os.Open(path)
@@ -198,8 +218,7 @@ func verify(path string) (string, error) {
 			return "", fmt.Errorf("%s isn't a readable %s file", name, ext)
 		}
 		if first {
-			var m metadata
-			if h.Name != meta || json.NewDecoder(r).Decode(&m) != nil || m.Format != format {
+			if _, ok := readHeader(h, r); !ok {
 				return "", fmt.Errorf("%s was made by an older version of the tools: prepare it again", name)
 			}
 			continue

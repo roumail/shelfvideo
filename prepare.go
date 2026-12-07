@@ -1,6 +1,6 @@
 package main
 
-// kidsvideo prepare: source videos -> "<dest>/<Title>.kidsvideo" (stages 2 and 3
+// shelfvideo prepare: source videos -> "<dest>/<Title>.shelfvideo" (stages 2 and 3
 // in README.md). ffprobe, ffmpeg and Shaka Packager do the work; this decides
 // what to ask of them, and writes each file all or nothing. Stage 3 (folders,
 // stdin, the destination, titles, series, the batch) is runPrepare.
@@ -63,7 +63,7 @@ type toolset struct {
 	progress                  io.Writer // a terminal for the re-encode progress line, or nil
 	stdin                     io.Reader // paths, one per line, when none are given; nil on a terminal
 	getenv                    func(string) string
-	dotEnv                    string // the repo's .env (KIDS_LIBRARY), if any
+	dotEnv                    string // the repo's .env (SHELF), if any
 }
 
 func (t toolset) env(key string) string {
@@ -241,7 +241,7 @@ func (w *progressLine) Write(b []byte) (int, error) {
 	}
 }
 
-// prepare writes dest/<title>.kidsvideo from input, saying what it does line by
+// prepare writes dest/<title>.shelfvideo from input, saying what it does line by
 // line. skipped: the title was already there, or this original is already on
 // the shelf (renamed or moved since, maybe), which then also knows the new file.
 func prepare(t toolset, input, dest, title string, dryRun bool, say func(string), on *shelf) (skipped bool, err error) {
@@ -267,7 +267,7 @@ func prepare(t toolset, input, dest, title string, dryRun bool, say func(string)
 	if err := prepareNew(t, input, dest, title, out, source, dryRun, say); err != nil || dryRun {
 		return false, err
 	}
-	on.add(out, metadata{Format: format, Title: title, Source: source})
+	on.add(out, metadata{Format: container.Format, Title: title, Source: source})
 	return false, nil
 }
 
@@ -296,7 +296,7 @@ func prepareNew(t toolset, input, dest, title, out, source string, dryRun bool, 
 		return errors.New("Shaka Packager not found; run tools/get-packager.sh (or set PACKAGER)")
 	}
 
-	work, err := os.MkdirTemp("", "kidsvideo-")
+	work, err := os.MkdirTemp("", "shelfvideo-")
 	if err != nil {
 		return err
 	}
@@ -381,7 +381,7 @@ func copyFile(from, to string) error {
 	return dst.Close()
 }
 
-const prepareUsage = "usage: kidsvideo prepare [--dest DIR] [--title T] [--series NAME] [--dry-run] <videos and folders…>  (no inputs: paths from stdin)"
+const prepareUsage = "usage: shelfvideo prepare [--dest DIR] [--title T] [--series NAME] [--dry-run] <videos and folders…>  (no inputs: paths from stdin)"
 
 // Folders are searched for these.
 var videoExts = map[string]bool{".mp4": true, ".m4v": true, ".mov": true, ".mkv": true, ".webm": true, ".avi": true}
@@ -542,11 +542,11 @@ func parseInterspersed(f *flag.FlagSet, args []string) ([]string, error) {
 	}
 }
 
-// runPrepare: kidsvideo prepare [--dest DIR] [--title T] [--series NAME] [--dry-run] <videos and folders…>
+// runPrepare: shelfvideo prepare [--dest DIR] [--title T] [--series NAME] [--dry-run] <videos and folders…>
 func runPrepare(args []string, stdout, stderr io.Writer, t toolset) int {
 	f := flag.NewFlagSet("prepare", flag.ContinueOnError)
 	f.SetOutput(stderr)
-	dest := f.String("dest", "", "where the .kidsvideo files go (default: KIDS_LIBRARY)")
+	dest := f.String("dest", "", "where the "+ext+" files go (default: SHELF)")
 	title := f.String("title", "", "the title of a single video (default: the file name, tidied); with --series, the episode title")
 	series := f.String("series", "", "these are episodes of NAME, filed under DEST/NAME/")
 	dryRun := f.Bool("dry-run", false, "say what would be done, write nothing")
@@ -570,17 +570,17 @@ func runPrepare(args []string, stdout, stderr io.Writer, t toolset) int {
 
 	library := *dest
 	if library == "" {
-		library = t.env("KIDS_LIBRARY")
+		library = t.env("SHELF")
 	}
 	if library == "" && t.dotEnv != "" {
-		library = dotEnvValue(t.dotEnv, "KIDS_LIBRARY", t.getenv)
+		library = dotEnvValue(t.dotEnv, "SHELF", t.getenv)
 	}
 	if library == "" {
-		fmt.Fprintln(stderr, "no destination: use --dest DIR, or set KIDS_LIBRARY (in the environment or in the repo's .env; see .env.example)")
+		fmt.Fprintln(stderr, "no destination: use --dest DIR, or set SHELF (in the environment or in the repo's .env; see .env.example)")
 		return 2
 	}
 	if info, err := os.Stat(library); err != nil || !info.IsDir() {
-		fmt.Fprintf(stderr, "destination does not exist: %s (create it first, e.g. a \"Kids Library\" folder)\n", library)
+		fmt.Fprintf(stderr, "destination does not exist: %s (create it first, e.g. a \"Shelf\" folder)\n", library)
 		return 1
 	}
 
@@ -655,7 +655,7 @@ func runPrepare(args []string, stdout, stderr io.Writer, t toolset) int {
 
 // realTools: from the environment (FFMPEG, FFPROBE, PACKAGER), else ffmpeg and
 // ffprobe on PATH and the packager next to this program (tools/bin/packager).
-// The repo's .env is two folders up from this program (tools/bin/kidsvideo).
+// The repo's .env is two folders up from this program (tools/bin/shelfvideo).
 func realTools() toolset {
 	env := func(key, fallback string) string {
 		if v := os.Getenv(key); v != "" {

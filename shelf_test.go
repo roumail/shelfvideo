@@ -1,10 +1,11 @@
 package main
 
 // Prepare and the shelf (shelf.go): an original already prepared is skipped
-// wherever its .kidsvideo now is and whatever it is now called. The tools are
+// wherever its file now is and whatever it is now called. The tools are
 // faked as in prepare_test.go.
 
 import (
+	"archive/tar"
 	"bytes"
 	"os"
 	"path/filepath"
@@ -13,12 +14,12 @@ import (
 	"testing"
 )
 
-func TestPrepareNamesTheOriginalInKidsvideoJSON(t *testing.T) {
+func TestPrepareNamesTheOriginalInShelfvideoJSON(t *testing.T) {
 	b := newBatch(t, "Film.mp4")
 	if code, _, stderr := b.run(t, "--dest", b.dest, b.in); code != 0 {
 		t.Fatal(stderr)
 	}
-	m, ok := readMetadata(filepath.Join(b.dest, "Film.kidsvideo"))
+	m, ok := readMetadata(filepath.Join(b.dest, "Film.shelfvideo"))
 	want, _ := fingerprint(filepath.Join(b.in, "Film.mp4"))
 	if !ok || m.Title != "Film" || m.Source != want || !strings.HasPrefix(want, "sha256:") {
 		t.Fatalf("metadata %+v, want source %q", m, want)
@@ -28,18 +29,18 @@ func TestPrepareNamesTheOriginalInKidsvideoJSON(t *testing.T) {
 func TestPrepareSkipsAnOriginalRenamedOrMovedOnTheShelf(t *testing.T) {
 	b := newBatch(t, "Film.mp4", "Song.mp4")
 	b.run(t, "--dest", b.dest, b.in)
-	os.Rename(filepath.Join(b.dest, "Film.kidsvideo"), filepath.Join(b.dest, "My Film.kidsvideo"))
+	os.Rename(filepath.Join(b.dest, "Film.shelfvideo"), filepath.Join(b.dest, "My Film.shelfvideo"))
 	os.MkdirAll(filepath.Join(b.dest, "Music"), 0o755)
-	os.Rename(filepath.Join(b.dest, "Song.kidsvideo"), filepath.Join(b.dest, "Music", "Song.kidsvideo"))
+	os.Rename(filepath.Join(b.dest, "Song.shelfvideo"), filepath.Join(b.dest, "Music", "Song.shelfvideo"))
 
 	code, stdout, stderr := b.run(t, "--dest", b.dest, b.in)
 	if code != 0 {
 		t.Fatal(stderr)
 	}
-	if got := b.library(t); !slices.Equal(got, []string{"Music/Song.kidsvideo", "My Film.kidsvideo"}) {
+	if got := b.library(t); !slices.Equal(got, []string{"Music/Song.shelfvideo", "My Film.shelfvideo"}) {
 		t.Fatalf("library %v", got)
 	}
-	for _, line := range []string{"already prepared, now at: My Film.kidsvideo", "already prepared, now at: Music/Song.kidsvideo", "skipped (already there): 2"} {
+	for _, line := range []string{"already prepared, now at: My Film.shelfvideo", "already prepared, now at: Music/Song.shelfvideo", "skipped (already there): 2"} {
 		if !strings.Contains(stdout, line) {
 			t.Fatalf("stdout %q lacks %q", stdout, line)
 		}
@@ -50,10 +51,10 @@ func TestPrepareSkipsAnOriginalGivenTwiceInOneBatch(t *testing.T) {
 	b := newBatch(t, "Film.mp4")
 	os.WriteFile(filepath.Join(b.in, "Film again.mp4"), []byte("source video Film.mp4"), 0o644)
 	_, stdout, _ := b.run(t, "--dest", b.dest, b.in)
-	if got := b.library(t); !slices.Equal(got, []string{"Film again.kidsvideo"}) { // in path order
+	if got := b.library(t); !slices.Equal(got, []string{"Film again.shelfvideo"}) { // in path order
 		t.Fatalf("library %v", got)
 	}
-	if !strings.Contains(stdout, "already prepared, now at: Film again.kidsvideo") {
+	if !strings.Contains(stdout, "already prepared, now at: Film again.shelfvideo") {
 		t.Fatalf("stdout %q", stdout)
 	}
 }
@@ -72,17 +73,40 @@ func TestPrepareKnowsFilesFromBeforeTheFingerprintByTitle(t *testing.T) {
 	os.RemoveAll(folder)
 
 	_, stdout, _ := b.run(t, "--dest", b.dest, b.in)
-	if got := b.library(t); !slices.Equal(got, []string{"Old/Film.kidsvideo", "Other.kidsvideo"}) {
+	if got := b.library(t); !slices.Equal(got, []string{"Old/Film.shelfvideo", "Other.shelfvideo"}) {
 		t.Fatalf("library %v", got)
 	}
-	if !strings.Contains(stdout, "already prepared, now at: Old/Film.kidsvideo") {
+	if !strings.Contains(stdout, "already prepared, now at: Old/Film.shelfvideo") {
+		t.Fatalf("stdout %q", stdout)
+	}
+}
+
+func TestPrepareSkipsAnOriginalPreparedBeforeTheRename(t *testing.T) {
+	b := newBatch(t, "Film.mp4")
+	source, _ := fingerprint(filepath.Join(b.in, "Film.mp4"))
+	var buf bytes.Buffer
+	w := tar.NewWriter(&buf)
+	header := []byte(`{"format":2,"title":"Film","source":"` + source + `"}`)
+	w.WriteHeader(&tar.Header{Name: "kidsvideo.json", Mode: 0o644, Size: int64(len(header)), Format: tar.FormatUSTAR})
+	w.Write(header)
+	w.Close()
+	os.WriteFile(filepath.Join(b.dest, "Film.kidsvideo"), buf.Bytes(), 0o644)
+
+	code, stdout, stderr := b.run(t, "--dest", b.dest, b.in)
+	if code != 0 {
+		t.Fatal(stderr)
+	}
+	if got := b.library(t); !slices.Equal(got, []string{"Film.kidsvideo"}) {
+		t.Fatalf("library %v", got)
+	}
+	if !strings.Contains(stdout, "already prepared, now at: Film.kidsvideo") {
 		t.Fatalf("stdout %q", stdout)
 	}
 }
 
 func TestShelfLeavesOutFilesItCannotRead(t *testing.T) {
 	dir := t.TempDir()
-	os.WriteFile(filepath.Join(dir, "broken.kidsvideo"), []byte("not a tar"), 0o644)
+	os.WriteFile(filepath.Join(dir, "broken.shelfvideo"), []byte("not a tar"), 0o644)
 	if s := readShelf(dir); len(s.bySource)+len(s.byTitle) != 0 {
 		t.Fatalf("shelf %+v", s)
 	}

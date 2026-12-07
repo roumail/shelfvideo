@@ -1,39 +1,36 @@
-# Preparing videos
+# shelfvideo
 
-The app plays only one format: a `.kidsvideo` file. Each video is prepared once,
-on a computer, into one such file:
+Prepares videos for the apps that play them (youtube-clone, desk-snacks). Each
+source video becomes one `.shelfvideo` file on the shelf: a folder, normally
+synced to Google Drive, that the apps read from.
 
 ```
-Kids Library/
-  The Snowy Day.kidsvideo        ← the file name is the title shown in the app
-  Bluey/Bluey - S01E03 - Keepy Uppy.kidsvideo
+Shelf/
+  The Snowy Day.shelfvideo        ← the file name is the title the apps show
+  Bluey/Bluey - S01E03 - Keepy Uppy.shelfvideo
 ```
 
-A `.kidsvideo` (format 2) is a plain, uncompressed `tar`: a small
-`kidsvideo.json` first (format and title), then the 4 parts the app needs
-(`<Title>.mpd`, `video.mp4`, `audio.mp4`, `poster.jpg`). The app refuses files
-made by older versions of the tools; prepare those again.
+A `.shelfvideo` (format 2) is a plain, uncompressed `tar`: a small
+`shelfvideo.json` first (format, title and the original's fingerprint), then the
+4 parts a player needs (`<Title>.mpd`, `video.mp4`, `audio.mp4`, `poster.jpg`).
+Files made by older versions of the tools have no header and are refused;
+prepare those again. The format, and the `.kidsvideo` files from before the
+rename that still work: [docs/format.md](docs/format.md).
 
-## From a new video to the iPad
+## From a new video to the shelf
 
-The library folder is normally the shelf: a "Kids Library" folder in Google
-Drive, synced by Google Drive for desktop (see the main README).
-
-1. Put the source video in `originals/` in this repo folder (gitignored), e.g.
-   `originals/Films/`: it stays there, to prepare again later if needed.
-2. Prepare it (once, the setup below):
+1. Prepare it (the setup is below):
    ```bash
-   tools/run_prepare.sh "originals/Films/<the file>"           # title from the file name
-   tools/run_prepare.sh --title "Frozen 2" "originals/Films/<the file>"
-   tools/run_prepare.sh --series "Kipper the Dog" "originals/Kipper the Dog"
+   tools/run_prepare.sh "<the file>"                       # title from the file name
+   tools/run_prepare.sh --title "Frozen 2" "<the file>"
+   tools/run_prepare.sh --series "Kipper the Dog" "<a folder>"
    ```
    Add `--tmux` for a long film: it keeps running after the terminal closes.
-3. Google Drive for desktop uploads `Kids Library/<Title>.kidsvideo` (or
-   `Kids Library/<Series>/...`); its menu-bar icon says when it's done.
-4. In the app: Add from Google Drive → pick the file, or pick the series'
-   folder again: only the new episodes are added.
+2. Google Drive for desktop uploads `Shelf/<Title>.shelfvideo` (or
+   `Shelf/<Series>/...`); its menu-bar icon says when it's done.
+3. Add it in the app.
 
-Without Google Drive, AirDrop the file to the iPad or iPhone and use Add video.
+Keep the originals: they are what you prepare again from, if ever needed.
 
 There are two ways to run the preparation: with Docker on any computer, or
 directly on a Mac or Linux machine. Both run the same `tools/run_prepare.sh`,
@@ -44,9 +41,9 @@ with the same options.
 Needs Docker (Docker Desktop on a Mac or Windows) and git. Once:
 
 ```bash
-git clone https://github.com/roumail/youtube-clone.git
-cd youtube-clone
-docker build -t kids-prepare .
+git clone https://github.com/roumail/shelfvideo.git
+cd shelfvideo
+docker build -t shelf-prepare .
 ```
 
 Then mount the folder with your videos as `/in` and your library folder as
@@ -54,14 +51,14 @@ Then mount the folder with your videos as `/in` and your library folder as
 
 ```bash
 docker run --rm -it --user "$(id -u):$(id -g)" \
-  -v ~/Downloads:/in:ro -v ~/"Kids Library":/out \
-  kids-prepare /in/Frozen.2.2019.1080p.WEB-DL.mkv
+  -v ~/Downloads:/in:ro -v ~/"Shelf":/out \
+  shelf-prepare /in/Frozen.2.2019.1080p.WEB-DL.mkv
 ```
 
-- A whole folder: `kids-prepare /in`. A series: `kids-prepare --series "Bluey" /in/Bluey`.
+- A whole folder: `shelf-prepare /in`. A series: `shelf-prepare --series "Bluey" /in/Bluey`.
   Every option below works the same way.
 - `-it` shows the re-encoding progress bar; leave it out to pipe paths in
-  (`ls *.mp4 | sed 's|^|/in/|' | docker run --rm -i ... kids-prepare`).
+  (`ls *.mp4 | sed 's|^|/in/|' | docker run --rm -i ... shelf-prepare`).
 - `--user` makes the prepared files yours, not root's.
 - `--tmux` doesn't work in the container; Docker's own `-d` runs it detached
   (`docker logs -f <id>` to watch).
@@ -75,7 +72,7 @@ docker run --rm -it --user "$(id -u):$(id -g)" \
    ```bash
    cp .env.example .env
    # then set, e.g.:
-   # KIDS_LIBRARY="$HOME/Movies/Kids Library"
+   # SHELF="$HOME/Movies/Shelf"
    ```
    The folder must exist. Keep it: it is your library's backup.
 
@@ -85,7 +82,7 @@ The pinned Shaka Packager is downloaded automatically on first use
 ### Put it on your PATH (once)
 Link it into a `bin` folder on your PATH, so `run_prepare` works from any
 folder. It follows the link back to the repo, so it still finds `.env` (your
-`KIDS_LIBRARY`) and the other tools:
+`SHELF`) and the other tools:
 
 ```bash
 mkdir -p ~/bin
@@ -104,7 +101,7 @@ ls *.mp4 | tools/run_prepare.sh        # paths on stdin, one per line
 | Option | Meaning |
 |---|---|
 | `INPUT...` | Video files and/or folders. Folders are searched recursively for `.mp4 .m4v .mov .mkv .webm .avi`. With no `INPUT`, paths are read from stdin, one per line (`ls *.mp4 \| run_prepare`). |
-| `--dest DIR` | Where the `.kidsvideo` files go; the folder must exist. Default: `KIDS_LIBRARY` from the environment or `.env`. |
+| `--dest DIR` | Where the `.shelfvideo` files go; the folder must exist. Default: `SHELF` from the environment or `.env`. |
 | `--title "…"` | Clean title for a **single** file (instead of its file name). With `--series`, the episode title. |
 | `--series "Name"` | The inputs are episodes of a series (see below). |
 | `--dry-run` | Says, per video, whether each track would be copied or re-encoded; writes nothing. |
@@ -123,7 +120,7 @@ tools/run_prepare.sh ~/Videos/"Bluey - Keepy Uppy.mp4"
 ```
 
 Everything matching a pattern in the current folder, piped in (populates
-`KIDS_LIBRARY`):
+`SHELF`):
 ```bash
 cd ~/Downloads/Bluey
 ls *.mp4 | run_prepare
@@ -156,7 +153,7 @@ Re-encoding a film (e.g. HEVC → H.264) can take an hour. With `--tmux` the job
 runs in a detached tmux session, so closing the terminal doesn't stop it:
 ```bash
 find ~/Downloads/test -iname '*.mkv' | run_prepare --tmux   # pipes work too
-tmux attach -t kids-prepare-…                  # watch it (Ctrl-b then d to leave it running)
+tmux attach -t shelf-prepare-…                  # watch it (Ctrl-b then d to leave it running)
 ```
 The full output is also saved to `logs/run_prepare-<session>.log`.
 
@@ -165,7 +162,7 @@ runs one job in the terminal anyway. Without either, the tool prints a one-line
 tip when tmux is installed.
 
 ### Series
-Pass `--series` and the episodes get titles the app understands
+Pass `--series` and the episodes get titles the apps understand
 (`Name - S01E03 - Episode title`) and go into a folder per series:
 
 ```bash
@@ -175,7 +172,7 @@ run_prepare --series "Bluey" --title "Keepy Uppy" ep3.mkv # name one episode you
 ```
 
 ```
-Kids Library/
+Shelf/
   Bluey/
     Bluey - S01E01 - Magic Xylophone/   (Bluey - S01E01 - Magic Xylophone.mpd + 3 files)
     Bluey - S01E03 - Keepy Uppy/
@@ -190,15 +187,14 @@ Kids Library/
 - Any other file gets `Name - Title`, from its tidied file name or `--title`.
   That makes a collection without order: `run_prepare --series "Music" --title
   "Ludovico Einaudi - Tiny Desk" einaudi.webm` → `Music - Ludovico Einaudi - Tiny Desk`.
-- In the app, a series is one tile: the numbered episodes in episode order,
+- In youtube-clone, a series is one tile: the numbered episodes in episode order,
   then the others A–Z. Videos you prepared without `--series` join a series
   too when their title starts with its name and ` - ` (`Bluey - Hotel Bluey`
   joins `Bluey`); a name before ` - ` that only one video has stays a
   standalone video.
-  On the iPad, pick the episode's `.kidsvideo` file.
 
 ### What it does
-- Hands the job to `kidsvideo prepare` (the Go tool in `tools/kidsvideo/`,
+- Hands the job to `shelfvideo prepare` (the Go program in the repo root,
   which `run_prepare.sh` builds when Go is installed), which, for each video:
   - picks the **English** audio track if there are several (otherwise the first);
   - keeps each video small, to save space: at most 540p, video at most
@@ -207,10 +203,10 @@ Kids Library/
     re-encoded (a film can take a while, done once), at a quality tuned for
     cartoons. Videos prepared earlier (at 720p, or at the earlier quality
     setting) keep playing: there's no need to prepare them again;
-  - writes one `<Title>.kidsvideo` file, all or nothing (`kidsvideo verify
-    <file>` checks a file the way the app reads it).
+  - writes one `<Title>.shelfvideo` file, all or nothing (`shelfvideo verify
+    <file>` checks a file the way the apps read it).
 - **Skips** videos already prepared, so re-running a batch is safe: each
-  `.kidsvideo` names its original in `kidsvideo.json` (a fingerprint), so a
+  `.shelfvideo` names its original in `shelfvideo.json` (a fingerprint), so a
   file renamed or moved into a folder on the shelf since is still found
   ("already prepared, now at: …"). Files made before the fingerprint are
   found by their title, anywhere on the shelf.
@@ -229,25 +225,9 @@ data (home-folder paths, email addresses), `.env` files, video files and files
 over 2 MB. If `gitleaks` is installed (`brew install gitleaks`) it runs too.
 
 ## Lower-level tools
-- `tools/bin/kidsvideo prepare [--dest DIR] [--title T] [--series NAME] [--dry-run] <videos and folders…>` —
+- `tools/bin/shelfvideo prepare [--dest DIR] [--title T] [--series NAME] [--dry-run] <videos and folders…>` —
   does all of the above; `run_prepare.sh` only builds it, fetches the packager
-  and adds `--tmux`. The Go tool also packs and checks `.kidsvideo` files, and
-  is planned to take over `get-packager.sh` too; see `tools/kidsvideo/README.md`.
+  and adds `--tmux`. The Go tool also packs and checks `.shelfvideo` files, and
+  is planned to take over `get-packager.sh` too; see `docs/tool.md`.
 - `tools/get-packager.sh` — downloads the pinned Shaka Packager into
   `tools/bin/` (gitignored).
-- `node tools/real-episode-check.mjs "<Kids Library>/<Title>.kidsvideo"` — adds and plays a
-  prepared video in the live app, in your installed Chrome, with a throwaway
-  profile and a simulated Touch ID (manual; needs `npm ci --ignore-scripts` once).
-
-## Releases
-```bash
-git checkout main && git pull
-tools/release.sh 1.0.0 --dry-run   # first release: explicit version; preview
-tools/release.sh 1.0.0
-tools/release.sh minor             # later: major | minor | patch
-```
-It tags `main`'s current commit (it must have passed CI) and publishes the
-GitHub Release with your own `gh` login. **Publishing the release deploys it**:
-the site always runs the latest release. Watch the deploy with
-`gh run list --workflow deploy.yml --limit 1`; if its live check fails, the
-previous release is restored automatically.

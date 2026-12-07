@@ -1,28 +1,28 @@
-# kidsvideo: the preparation tool, in Go
+# shelfvideo: the preparation tool, in Go
 
-One program that turns a source video into the `.kidsvideo` file the app adds,
+One program that turns a source video into the `.shelfvideo` file the apps add,
 the same way on a Mac and on Linux (and in the Docker image). It grows in
 stages; each stage replaces a shell script, which is deleted once that stage's
-tests pass on the synthetic fixtures (`fixtures/generate.sh`).
+tests pass on the synthetic fixtures (youtube-clone's `fixtures/generate.sh`).
 
 **Built today:** stages 1–3 (tests: `main_test.go`, `prepare_test.go`,
 `prepare_batch_test.go`, with ffprobe, ffmpeg and the packager faked; the real
-ones run in CI through `fixtures/generate.sh`). Stage 4 is specified, not
+ones run in youtube-clone's CI through `fixtures/generate.sh`). Stage 4 is specified, not
 built: its tests are in `prepare_spec_test.go` and skip with "not built yet"
-(the Go equivalent of the app's `test.fixme`). Building a stage means removing those skips and
+(the Go equivalent of the apps' `test.fixme`). Building a stage means removing those skips and
 implementing until `go test` is green.
 
 | Stage | Command | Replaces | Status |
 |---|---|---|---|
-| 1 | `kidsvideo pack <parts-folder>`, `kidsvideo verify <file>` | `tools/pack.sh` | built |
-| 2 | `kidsvideo prepare --dest DIR <video>` | `tools/prepare.sh` (deleted) | built |
-| 3 | `kidsvideo prepare <videos and folders…>` with titles and series | the work of `tools/run_prepare.sh` (now a launcher: see below) | built |
+| 1 | `shelfvideo pack <parts-folder>`, `shelfvideo verify <file>` | `tools/pack.sh` | built |
+| 2 | `shelfvideo prepare --dest DIR <video>` | `tools/prepare.sh` (deleted) | built |
+| 3 | `shelfvideo prepare <videos and folders…>` with titles and series | the work of `tools/run_prepare.sh` (now a launcher: see below) | built |
 | 4 | the pinned Shaka Packager, downloaded and checked by the tool | `tools/get-packager.sh` | specified |
 
 ## Stage 2: prepare one video
 
-`kidsvideo prepare [--title T] [--dry-run] --dest DIR <video>` writes
-`DIR/<Title>.kidsvideo` (format 2, as `pack` writes it). It calls `ffprobe`,
+`shelfvideo prepare [--title T] [--dry-run] --dest DIR <video>` writes
+`DIR/<Title>.shelfvideo` (format 2, as `pack` writes it). It calls `ffprobe`,
 `ffmpeg` and Shaka Packager as programs; it does not reimplement them.
 
 - **Audio track:** the first English one (language en / eng / english),
@@ -35,7 +35,7 @@ implementing until `go test` is green.
   A container other than mp4 / m4v / mov is always re-encoded.
 - **Parts:** `video.mp4` and `audio.mp4` from Shaka Packager, `<Title>.mpd`,
   and `poster.jpg` from 10% into the video, 640 pixels wide.
-- **Already there:** a title whose `.kidsvideo` exists in DIR is skipped.
+- **Already there:** a title whose `.shelfvideo` exists in DIR is skipped.
 - **All or nothing:** work happens in a temporary folder and the finished file
   is moved into DIR in one step; a failed or interrupted run leaves nothing.
 - **`--dry-run`:** prints, per track, whether it would be copied or
@@ -45,14 +45,14 @@ implementing until `go test` is green.
 
 ## Stage 3: many videos, titles and series
 
-`kidsvideo prepare [--dest DIR] [--title T] [--series NAME] <videos and folders…>`
+`shelfvideo prepare [--dest DIR] [--title T] [--series NAME] <videos and folders…>`
 
 - **Inputs:** files and folders; folders are searched recursively for
   .mp4 .m4v .mov .mkv .webm .avi, in path order. A file given by name is
   prepared whatever its extension. With no inputs, paths are read from stdin,
   one per line. Options may come before or after the inputs.
-- **Destination:** `--dest`, else `KIDS_LIBRARY` from the environment, else
-  from the repo's `.env` (two folders up from `tools/bin/kidsvideo`). None of
+- **Destination:** `--dest`, else `SHELF` from the environment, else
+  from the repo's `.env` (two folders up from `tools/bin/shelfvideo`). None of
   them: the tool says so and stops. It must exist: a typo or a drive that
   isn't mounted is refused, not created.
 - **Titles:** the file name tidied ("Frozen.2.2019.1080p.BluRay.x264-GRP" →
@@ -74,8 +74,8 @@ implementing until `go test` is green.
 Long jobs: the Go tool doesn't detach itself. `tools/run_prepare.sh` stays as
 a thin launcher: it builds the tool when Go is installed, fetches the pinned
 packager (until stage 4), and with `--tmux` (or `RUN_PREPARE_TMUX=1` in
-`.env`) runs `kidsvideo prepare` in a detached tmux session, passing on this
-shell's `KIDS_LIBRARY`; every other option goes to the tool unchanged.
+`.env`) runs `shelfvideo prepare` in a detached tmux session, passing on this
+shell's `SHELF`; every other option goes to the tool unchanged.
 
 ## Stage 4: Shaka Packager
 
@@ -89,10 +89,10 @@ nothing is kept. The pins live in the tool, so a bump changes the pin only.
 From the earlier design notes, deliberately left out: cloud storage
 destinations (the library folder can be a synced folder, such as Google Drive
 for desktop), files named by their hash with a separate manifest
-(`kidsvideo.json` carries the format and title), and several quality levels
+(`shelfvideo.json` carries the format and title), and several quality levels
 per video (one size target).
 
 ## Working on it
 
-`gofmt -l .`, `go vet ./...` and `go test ./...` in this folder; CI runs the
-same (the `kidsvideo` job). Go version: `go.mod`.
+`gofmt -l .`, `go vet ./...` and `go test ./...` in the repo root; CI runs the
+same (the `go` job). Go version: `go.mod`.
