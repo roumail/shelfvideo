@@ -7,7 +7,7 @@ COPY tools/get-packager.sh /tools/
 RUN /tools/get-packager.sh
 
 FROM golang:1.27.3-alpine@sha256:fa3d596898d9f126af7c01d14ee7597bab3f39cccf392ef36b69fe77cd681f18 AS shelfvideo
-COPY go.mod main.go prepare.go shelf.go /src/
+COPY go.mod format.json main.go prepare.go shelf.go /src/
 RUN cd /src && CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o /shelfvideo .
 
 FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf

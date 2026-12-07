@@ -39,7 +39,7 @@ func cli(args ...string) (code int, stdout, stderr string) {
 
 func TestPackThenVerify(t *testing.T) {
 	dir := preparedFolder(t, "Show - S01E03")
-	file := filepath.Join(filepath.Dir(dir), "Show - S01E03.kidsvideo")
+	file := filepath.Join(filepath.Dir(dir), "Show - S01E03.shelfvideo")
 
 	code, stdout, stderr := cli("pack", dir)
 	if code != 0 || stdout != "packed: "+file+"\n" || stderr != "" {
@@ -56,7 +56,7 @@ func TestPackWritesThePartsInOrderAsPlainUstarWithFixedTimesAndOwners(t *testing
 	if code, _, stderr := cli("pack", dir); code != 0 {
 		t.Fatalf("pack: %s", stderr)
 	}
-	data, err := os.ReadFile(filepath.Join(filepath.Dir(dir), "Frozen 2.kidsvideo"))
+	data, err := os.ReadFile(filepath.Join(filepath.Dir(dir), "Frozen 2.shelfvideo"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,16 +71,16 @@ func TestPackWritesThePartsInOrderAsPlainUstarWithFixedTimesAndOwners(t *testing
 			break
 		}
 		names = append(names, h.Name)
-		if h.Name == "kidsvideo.json" {
+		if h.Name == "shelfvideo.json" {
 			if body, _ := io.ReadAll(r); string(body) != `{"format":2,"title":"Frozen 2"}`+"\n" {
-				t.Fatalf("kidsvideo.json %q", body)
+				t.Fatalf("shelfvideo.json %q", body)
 			}
 		}
 		if !h.ModTime.Equal(time.Unix(0, 0)) || h.Uid != 0 || h.Gid != 0 || h.Uname != "" || h.Gname != "" || h.Mode != 0o644 || h.Typeflag != tar.TypeReg {
 			t.Fatalf("%s: header %+v", h.Name, h)
 		}
 	}
-	want := []string{"kidsvideo.json", "Frozen 2.mpd", "poster.jpg", "audio.mp4", "video.mp4"}
+	want := []string{"shelfvideo.json", "Frozen 2.mpd", "poster.jpg", "audio.mp4", "video.mp4"}
 	if strings.Join(names, "|") != strings.Join(want, "|") {
 		t.Fatalf("parts %q, want %q", names, want)
 	}
@@ -92,7 +92,7 @@ func TestPackTakesATitleThatIsNotASCII(t *testing.T) {
 	if code, _, stderr := cli("pack", dir); code != 0 {
 		t.Fatalf("pack: %s", stderr)
 	}
-	file := filepath.Join(filepath.Dir(dir), title+".kidsvideo")
+	file := filepath.Join(filepath.Dir(dir), title+".shelfvideo")
 	data, _ := os.ReadFile(file)
 	// The name field holds the title's UTF-8 bytes, as the app reads it.
 	second := data[512+512:]
@@ -110,7 +110,7 @@ func TestPackTakesATitleThatIsNotASCII(t *testing.T) {
 
 func TestPackingTheSamePartsTwiceGivesTheSameBytes(t *testing.T) {
 	dir := preparedFolder(t, "Tiny")
-	file := filepath.Join(filepath.Dir(dir), "Tiny.kidsvideo")
+	file := filepath.Join(filepath.Dir(dir), "Tiny.shelfvideo")
 	cli("pack", dir)
 	first, _ := os.ReadFile(file)
 	later := time.Now().Add(time.Hour)
@@ -146,7 +146,7 @@ func TestPackRefuses(t *testing.T) {
 			if code != 1 || stdout != "" || stderr != want+"\n" {
 				t.Fatalf("code %d, stdout %q, stderr %q; want stderr %q", code, stdout, stderr, want+"\n")
 			}
-			if left, _ := filepath.Glob(filepath.Join(filepath.Dir(dir), "*.kidsvideo*")); len(left) != 0 {
+			if left, _ := filepath.Glob(filepath.Join(filepath.Dir(dir), "*.shelfvideo*")); len(left) != 0 {
 				t.Fatalf("left behind: %q", left)
 			}
 		})
@@ -160,7 +160,7 @@ func TestVerifyRefuses(t *testing.T) {
 		w := tar.NewWriter(&buf)
 		for _, p := range parts {
 			data := []byte("data")
-			if p == "kidsvideo.json" {
+			if p == "shelfvideo.json" {
 				data = []byte(`{"format":2,"title":"x"}`)
 			}
 			w.WriteHeader(&tar.Header{Name: p, Mode: 0o644, Size: int64(len(data)), Format: tar.FormatUSTAR})
@@ -174,11 +174,13 @@ func TestVerifyRefuses(t *testing.T) {
 		data       func(t *testing.T) []byte
 		want       string
 	}{
-		{"not a .kidsvideo", "photo.jpg", func(t *testing.T) []byte { return []byte("jpeg") }, "photo.jpg isn't a .kidsvideo file"},
-		{"not a tar inside", "photo.kidsvideo", func(t *testing.T) []byte { return bytes.Repeat([]byte("x"), 2048) }, "photo.kidsvideo isn't a readable .kidsvideo file"},
-		{"made by the old tools", "x.kidsvideo", func(t *testing.T) []byte { return archive(t, "x.mpd", "poster.jpg", "audio.mp4", "video.mp4") }, "x.kidsvideo was made by an older version of the tools: prepare it again"},
-		{"no manifest", "x.kidsvideo", func(t *testing.T) []byte { return archive(t, "kidsvideo.json", "poster.jpg", "audio.mp4", "video.mp4") }, "expected exactly one .mpd file, got 0"},
-		{"a part missing", "x.kidsvideo", func(t *testing.T) []byte { return archive(t, "kidsvideo.json", "x.mpd", "poster.jpg", "video.mp4") }, "missing: audio.mp4"},
+		{"not a .shelfvideo", "photo.jpg", func(t *testing.T) []byte { return []byte("jpeg") }, "photo.jpg isn't a .shelfvideo file"},
+		{"not a tar inside", "photo.shelfvideo", func(t *testing.T) []byte { return bytes.Repeat([]byte("x"), 2048) }, "photo.shelfvideo isn't a readable .shelfvideo file"},
+		{"made by the old tools", "x.shelfvideo", func(t *testing.T) []byte { return archive(t, "x.mpd", "poster.jpg", "audio.mp4", "video.mp4") }, "x.shelfvideo was made by an older version of the tools: prepare it again"},
+		{"no manifest", "x.shelfvideo", func(t *testing.T) []byte {
+			return archive(t, "shelfvideo.json", "poster.jpg", "audio.mp4", "video.mp4")
+		}, "expected exactly one .mpd file, got 0"},
+		{"a part missing", "x.shelfvideo", func(t *testing.T) []byte { return archive(t, "shelfvideo.json", "x.mpd", "poster.jpg", "video.mp4") }, "missing: audio.mp4"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			file := filepath.Join(t.TempDir(), c.file)
@@ -188,6 +190,27 @@ func TestVerifyRefuses(t *testing.T) {
 				t.Fatalf("code %d, stdout %q, stderr %q; want stderr %q", code, stdout, stderr, c.want+"\n")
 			}
 		})
+	}
+}
+
+func TestVerifyReadsAFileMadeBeforeTheRename(t *testing.T) {
+	var buf bytes.Buffer
+	w := tar.NewWriter(&buf)
+	for _, p := range []string{"kidsvideo.json", "Old.mpd", "poster.jpg", "audio.mp4", "video.mp4"} {
+		data := []byte("data")
+		if p == "kidsvideo.json" {
+			data = []byte(`{"format":2,"title":"Old"}`)
+		}
+		w.WriteHeader(&tar.Header{Name: p, Mode: 0o644, Size: int64(len(data)), Format: tar.FormatUSTAR})
+		w.Write(data)
+	}
+	w.Close()
+	file := filepath.Join(t.TempDir(), "Old.kidsvideo")
+	os.WriteFile(file, buf.Bytes(), 0o644)
+
+	code, stdout, stderr := cli("verify", file)
+	if code != 0 || stdout != "ok: \"Old\" (4 parts)\n" || stderr != "" {
+		t.Fatalf("code %d, stdout %q, stderr %q", code, stdout, stderr)
 	}
 }
 

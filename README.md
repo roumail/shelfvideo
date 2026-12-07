@@ -1,20 +1,21 @@
 # shelfvideo
 
 Prepares videos for the apps that play them (youtube-clone, desk-snacks). Each
-source video becomes one `.kidsvideo` file on the shelf: a folder, normally
+source video becomes one `.shelfvideo` file on the shelf: a folder, normally
 synced to Google Drive, that the apps read from.
 
 ```
 Shelf/
-  The Snowy Day.kidsvideo        ← the file name is the title the apps show
-  Bluey/Bluey - S01E03 - Keepy Uppy.kidsvideo
+  The Snowy Day.shelfvideo        ← the file name is the title the apps show
+  Bluey/Bluey - S01E03 - Keepy Uppy.shelfvideo
 ```
 
-A `.kidsvideo` (format 2) is a plain, uncompressed `tar`: a small
-`kidsvideo.json` first (format, title and the original's fingerprint), then the
+A `.shelfvideo` (format 2) is a plain, uncompressed `tar`: a small
+`shelfvideo.json` first (format, title and the original's fingerprint), then the
 4 parts a player needs (`<Title>.mpd`, `video.mp4`, `audio.mp4`, `poster.jpg`).
-Files made by older versions of the tools have no `kidsvideo.json` and are
-refused; prepare those again.
+Files made by older versions of the tools have no header and are refused;
+prepare those again. The format, and the `.kidsvideo` files from before the
+rename that still work: [docs/format.md](docs/format.md).
 
 ## From a new video to the shelf
 
@@ -25,7 +26,7 @@ refused; prepare those again.
    tools/run_prepare.sh --series "Kipper the Dog" "<a folder>"
    ```
    Add `--tmux` for a long film: it keeps running after the terminal closes.
-2. Google Drive for desktop uploads `Shelf/<Title>.kidsvideo` (or
+2. Google Drive for desktop uploads `Shelf/<Title>.shelfvideo` (or
    `Shelf/<Series>/...`); its menu-bar icon says when it's done.
 3. Add it in the app.
 
@@ -100,7 +101,7 @@ ls *.mp4 | tools/run_prepare.sh        # paths on stdin, one per line
 | Option | Meaning |
 |---|---|
 | `INPUT...` | Video files and/or folders. Folders are searched recursively for `.mp4 .m4v .mov .mkv .webm .avi`. With no `INPUT`, paths are read from stdin, one per line (`ls *.mp4 \| run_prepare`). |
-| `--dest DIR` | Where the `.kidsvideo` files go; the folder must exist. Default: `SHELF` from the environment or `.env`. |
+| `--dest DIR` | Where the `.shelfvideo` files go; the folder must exist. Default: `SHELF` from the environment or `.env`. |
 | `--title "…"` | Clean title for a **single** file (instead of its file name). With `--series`, the episode title. |
 | `--series "Name"` | The inputs are episodes of a series (see below). |
 | `--dry-run` | Says, per video, whether each track would be copied or re-encoded; writes nothing. |
@@ -202,10 +203,10 @@ Shelf/
     re-encoded (a film can take a while, done once), at a quality tuned for
     cartoons. Videos prepared earlier (at 720p, or at the earlier quality
     setting) keep playing: there's no need to prepare them again;
-  - writes one `<Title>.kidsvideo` file, all or nothing (`shelfvideo verify
+  - writes one `<Title>.shelfvideo` file, all or nothing (`shelfvideo verify
     <file>` checks a file the way the apps read it).
 - **Skips** videos already prepared, so re-running a batch is safe: each
-  `.kidsvideo` names its original in `kidsvideo.json` (a fingerprint), so a
+  `.shelfvideo` names its original in `shelfvideo.json` (a fingerprint), so a
   file renamed or moved into a folder on the shelf since is still found
   ("already prepared, now at: …"). Files made before the fingerprint are
   found by their title, anywhere on the shelf.
@@ -226,7 +227,7 @@ over 2 MB. If `gitleaks` is installed (`brew install gitleaks`) it runs too.
 ## Lower-level tools
 - `tools/bin/shelfvideo prepare [--dest DIR] [--title T] [--series NAME] [--dry-run] <videos and folders…>` —
   does all of the above; `run_prepare.sh` only builds it, fetches the packager
-  and adds `--tmux`. The Go tool also packs and checks `.kidsvideo` files, and
+  and adds `--tmux`. The Go tool also packs and checks `.shelfvideo` files, and
   is planned to take over `get-packager.sh` too; see `docs/tool.md`.
 - `tools/get-packager.sh` — downloads the pinned Shaka Packager into
   `tools/bin/` (gitignored).

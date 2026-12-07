@@ -1,6 +1,6 @@
 package main
 
-// shelfvideo prepare: source videos -> "<dest>/<Title>.kidsvideo" (stages 2 and 3
+// shelfvideo prepare: source videos -> "<dest>/<Title>.shelfvideo" (stages 2 and 3
 // in README.md). ffprobe, ffmpeg and Shaka Packager do the work; this decides
 // what to ask of them, and writes each file all or nothing. Stage 3 (folders,
 // stdin, the destination, titles, series, the batch) is runPrepare.
@@ -241,7 +241,7 @@ func (w *progressLine) Write(b []byte) (int, error) {
 	}
 }
 
-// prepare writes dest/<title>.kidsvideo from input, saying what it does line by
+// prepare writes dest/<title>.shelfvideo from input, saying what it does line by
 // line. skipped: the title was already there, or this original is already on
 // the shelf (renamed or moved since, maybe), which then also knows the new file.
 func prepare(t toolset, input, dest, title string, dryRun bool, say func(string), on *shelf) (skipped bool, err error) {
@@ -267,7 +267,7 @@ func prepare(t toolset, input, dest, title string, dryRun bool, say func(string)
 	if err := prepareNew(t, input, dest, title, out, source, dryRun, say); err != nil || dryRun {
 		return false, err
 	}
-	on.add(out, metadata{Format: format, Title: title, Source: source})
+	on.add(out, metadata{Format: container.Format, Title: title, Source: source})
 	return false, nil
 }
 
@@ -546,7 +546,7 @@ func parseInterspersed(f *flag.FlagSet, args []string) ([]string, error) {
 func runPrepare(args []string, stdout, stderr io.Writer, t toolset) int {
 	f := flag.NewFlagSet("prepare", flag.ContinueOnError)
 	f.SetOutput(stderr)
-	dest := f.String("dest", "", "where the .kidsvideo files go (default: SHELF)")
+	dest := f.String("dest", "", "where the "+ext+" files go (default: SHELF)")
 	title := f.String("title", "", "the title of a single video (default: the file name, tidied); with --series, the episode title")
 	series := f.String("series", "", "these are episodes of NAME, filed under DEST/NAME/")
 	dryRun := f.Bool("dry-run", false, "say what would be done, write nothing")

@@ -1,6 +1,6 @@
 # shelfvideo: the preparation tool, in Go
 
-One program that turns a source video into the `.kidsvideo` file the apps add,
+One program that turns a source video into the `.shelfvideo` file the apps add,
 the same way on a Mac and on Linux (and in the Docker image). It grows in
 stages; each stage replaces a shell script, which is deleted once that stage's
 tests pass on the synthetic fixtures (youtube-clone's `fixtures/generate.sh`).
@@ -22,7 +22,7 @@ implementing until `go test` is green.
 ## Stage 2: prepare one video
 
 `shelfvideo prepare [--title T] [--dry-run] --dest DIR <video>` writes
-`DIR/<Title>.kidsvideo` (format 2, as `pack` writes it). It calls `ffprobe`,
+`DIR/<Title>.shelfvideo` (format 2, as `pack` writes it). It calls `ffprobe`,
 `ffmpeg` and Shaka Packager as programs; it does not reimplement them.
 
 - **Audio track:** the first English one (language en / eng / english),
@@ -35,7 +35,7 @@ implementing until `go test` is green.
   A container other than mp4 / m4v / mov is always re-encoded.
 - **Parts:** `video.mp4` and `audio.mp4` from Shaka Packager, `<Title>.mpd`,
   and `poster.jpg` from 10% into the video, 640 pixels wide.
-- **Already there:** a title whose `.kidsvideo` exists in DIR is skipped.
+- **Already there:** a title whose `.shelfvideo` exists in DIR is skipped.
 - **All or nothing:** work happens in a temporary folder and the finished file
   is moved into DIR in one step; a failed or interrupted run leaves nothing.
 - **`--dry-run`:** prints, per track, whether it would be copied or
@@ -89,7 +89,7 @@ nothing is kept. The pins live in the tool, so a bump changes the pin only.
 From the earlier design notes, deliberately left out: cloud storage
 destinations (the library folder can be a synced folder, such as Google Drive
 for desktop), files named by their hash with a separate manifest
-(`kidsvideo.json` carries the format and title), and several quality levels
+(`shelfvideo.json` carries the format and title), and several quality levels
 per video (one size target).
 
 ## Working on it

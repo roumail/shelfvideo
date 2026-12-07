@@ -141,8 +141,8 @@ func TestPrepareWritesOneFormat2FileNamedAfterTheTitle(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("code %d, stderr %q", code, stderr)
 	}
-	out := filepath.Join(s.dest, "The Snowy Day.kidsvideo")
-	if got := entries(t, s.dest); !slices.Equal(got, []string{"The Snowy Day.kidsvideo"}) {
+	out := filepath.Join(s.dest, "The Snowy Day.shelfvideo")
+	if got := entries(t, s.dest); !slices.Equal(got, []string{"The Snowy Day.shelfvideo"}) {
 		t.Fatalf("dest holds %v", got)
 	}
 	if msg, err := verify(out); err != nil || !strings.Contains(msg, `"The Snowy Day"`) {
@@ -174,7 +174,7 @@ func TestPrepareTitleOptionNamesTheFile(t *testing.T) {
 	if code, _, stderr := s.prepare(t, "--title", "The Snowy Day"); code != 0 {
 		t.Fatal(stderr)
 	}
-	if got := entries(t, s.dest); !slices.Equal(got, []string{"The Snowy Day.kidsvideo"}) {
+	if got := entries(t, s.dest); !slices.Equal(got, []string{"The Snowy Day.shelfvideo"}) {
 		t.Fatalf("dest holds %v", got)
 	}
 }
@@ -295,7 +295,7 @@ func TestPrepareTakesThePosterFrom10PercentIn640Wide(t *testing.T) {
 func TestPrepareSkipsATitleAlreadyInTheDestination(t *testing.T) {
 	s := newSetup(t, smallSource(), "Small.mp4")
 	os.MkdirAll(s.dest, 0o755)
-	os.WriteFile(filepath.Join(s.dest, "Small.kidsvideo"), []byte("already"), 0o644)
+	os.WriteFile(filepath.Join(s.dest, "Small.shelfvideo"), []byte("already"), 0o644)
 	code, stdout, _ := s.prepare(t)
 	if code != 0 || !strings.Contains(stdout, "already prepared: Small") || len(s.fake.calls) != 0 {
 		t.Fatalf("code %d, stdout %q, calls %v", code, stdout, s.fake.calls)

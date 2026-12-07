@@ -1,8 +1,8 @@
 package main
 
 // The shelf, as prepare sees it: which originals are already prepared, wherever
-// their .kidsvideo now is and whatever it is now called. Each .kidsvideo made
-// by prepare names its original in kidsvideo.json ("source", a fingerprint), so
+// their file now is and whatever it is now called. Each file made by prepare
+// names its original in its header ("source", a fingerprint), so
 // renaming a file or moving it into a folder doesn't make prepare do it again.
 // Files from before the fingerprint are known by their title instead.
 
@@ -10,7 +10,6 @@ import (
 	"archive/tar"
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
 	"fmt"
 	"io"
 	"io/fs"
@@ -58,12 +57,12 @@ type shelf struct {
 	byTitle  map[string]string
 }
 
-// readShelf reads only the start of each .kidsvideo under root (its
-// kidsvideo.json); files it can't read are left out.
+// readShelf reads only the header of each file under root; files it can't
+// read are left out.
 func readShelf(root string) *shelf {
 	s := &shelf{root: root, bySource: map[string]string{}, byTitle: map[string]string{}}
 	filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
-		if err != nil || !d.Type().IsRegular() || !strings.HasSuffix(strings.ToLower(path), ext) {
+		if err != nil || !d.Type().IsRegular() || !isContainer(path) {
 			return nil
 		}
 		if m, ok := readMetadata(path); ok {
@@ -75,21 +74,17 @@ func readShelf(root string) *shelf {
 }
 
 func readMetadata(path string) (metadata, bool) {
-	var m metadata
 	f, err := os.Open(path)
 	if err != nil {
-		return m, false
+		return metadata{}, false
 	}
 	defer f.Close()
 	r := tar.NewReader(f)
 	h, err := r.Next()
-	if err != nil || h.Name != meta {
-		return m, false
+	if err != nil {
+		return metadata{}, false
 	}
-	if json.NewDecoder(r).Decode(&m) != nil || m.Format != format {
-		return m, false
-	}
-	return m, true
+	return readHeader(h, r)
 }
 
 func (s *shelf) add(path string, m metadata) {

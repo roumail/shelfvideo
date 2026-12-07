@@ -37,12 +37,12 @@ func (b batch) run(t *testing.T, args ...string) (code int, stdout, stderr strin
 	return code, out.String(), errOut.String()
 }
 
-// library: the .kidsvideo files under dest, as paths relative to it.
+// library: the .shelfvideo files under dest, as paths relative to it.
 func (b batch) library(t *testing.T) []string {
 	t.Helper()
 	var found []string
 	filepath.WalkDir(b.dest, func(path string, d os.DirEntry, err error) error {
-		if err == nil && strings.HasSuffix(path, ext) {
+		if err == nil && isContainer(path) {
 			rel, _ := filepath.Rel(b.dest, path)
 			found = append(found, rel)
 		}
@@ -58,7 +58,7 @@ func TestPrepareSearchesFoldersForVideoFiles(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("code %d, stderr %q", code, stderr)
 	}
-	want := []string{"a.kidsvideo", "b.kidsvideo", "c.kidsvideo", "d.kidsvideo", "e.kidsvideo", "f.kidsvideo"}
+	want := []string{"a.shelfvideo", "b.shelfvideo", "c.shelfvideo", "d.shelfvideo", "e.shelfvideo", "f.shelfvideo"}
 	if got := b.library(t); !slices.Equal(got, want) {
 		t.Fatalf("library %v", got)
 	}
@@ -79,14 +79,14 @@ func TestPrepareReadsPathsFromStdinWhenGivenNone(t *testing.T) {
 	if code, _, stderr := b.run(t, "--dest", b.dest); code != 0 {
 		t.Fatal(stderr)
 	}
-	if got := b.library(t); !slices.Equal(got, []string{"One.kidsvideo", "Two.kidsvideo"}) {
+	if got := b.library(t); !slices.Equal(got, []string{"One.shelfvideo", "Two.shelfvideo"}) {
 		t.Fatalf("library %v", got)
 	}
 	// Inputs on the command line win; stdin isn't read.
 	b = newBatch(t, "One.mp4", "Two.mp4")
 	b.tools.stdin = strings.NewReader(filepath.Join(b.in, "Two.mp4") + "\n")
 	b.run(t, "--dest", b.dest, filepath.Join(b.in, "One.mp4"))
-	if got := b.library(t); !slices.Equal(got, []string{"One.kidsvideo"}) {
+	if got := b.library(t); !slices.Equal(got, []string{"One.shelfvideo"}) {
 		t.Fatalf("library %v", got)
 	}
 }
@@ -110,8 +110,8 @@ func TestPrepareDestinationComesFromDestElseShelfElseDotEnv(t *testing.T) {
 			t.Fatalf("code %d, stderr %q", code, stderr)
 		}
 		for _, name := range []string{"from-dest", "from-env", "from-dotenv"} {
-			if _, err := os.Stat(filepath.Join(root, name, "Film.kidsvideo")); err == nil {
-				os.Remove(filepath.Join(root, name, "Film.kidsvideo"))
+			if _, err := os.Stat(filepath.Join(root, name, "Film.shelfvideo")); err == nil {
+				os.Remove(filepath.Join(root, name, "Film.shelfvideo"))
 				if !strings.Contains(stdout, "→ "+filepath.Join(root, name)) {
 					t.Fatalf("summary %q", stdout)
 				}
@@ -169,7 +169,7 @@ func TestPrepareTidiesTheTitleFromTheFileName(t *testing.T) {
 		t.Fatal(stderr)
 	}
 	// A name that tidies to nothing keeps the file name.
-	if got := b.library(t); !slices.Equal(got, []string{"1080p.kidsvideo", "Frozen 2 2019.kidsvideo"}) {
+	if got := b.library(t); !slices.Equal(got, []string{"1080p.shelfvideo", "Frozen 2 2019.shelfvideo"}) {
 		t.Fatalf("library %v", got)
 	}
 }
@@ -182,7 +182,7 @@ func TestPrepareShortensATitleFromTheFileNameToFit(t *testing.T) {
 		t.Fatal(stderr)
 	}
 	short := "Coke Studio Season 11 - Piya Ghar Aaya - Fareed Ayaz - Abu Muhammad Qawwal and Brothers - A"
-	if got := b.library(t); !slices.Equal(got, []string{short + ".kidsvideo"}) {
+	if got := b.library(t); !slices.Equal(got, []string{short + ".shelfvideo"}) {
 		t.Fatalf("library %v", got)
 	}
 	if !strings.Contains(stdout, "== "+short+"\n   title shortened to fit (max 95 bytes): Coke Studio Season 11 - Piya Ghar Aaya - Fareed Ayaz - Abu Muhammad Qawwal and Brothers - A Very Long Upload Name\n") {
@@ -217,7 +217,7 @@ func TestPrepareTitleOptionNamesASingleInput(t *testing.T) {
 	if code, _, stderr := b.run(t, "--title", "The Snowy Day", "--dest", b.dest, filepath.Join(b.in, "snowy.day.2016.1080p.mkv")); code != 0 {
 		t.Fatal(stderr)
 	}
-	if got := b.library(t); !slices.Equal(got, []string{"The Snowy Day.kidsvideo"}) {
+	if got := b.library(t); !slices.Equal(got, []string{"The Snowy Day.shelfvideo"}) {
 		t.Fatalf("library %v", got)
 	}
 	code, _, stderr := b.run(t, "--title", "Both", "--dest", b.dest, b.in)
@@ -229,7 +229,7 @@ func TestPrepareTitleOptionNamesASingleInput(t *testing.T) {
 	if code, _, stderr := b.run(t, filepath.Join(b.in, "x.mp4"), "--dest", b.dest, "--title", "After"); code != 0 {
 		t.Fatal(stderr)
 	}
-	if got := b.library(t); !slices.Equal(got, []string{"After.kidsvideo"}) {
+	if got := b.library(t); !slices.Equal(got, []string{"After.shelfvideo"}) {
 		t.Fatalf("library %v", got)
 	}
 }
@@ -244,9 +244,9 @@ func TestPrepareSeriesNamesEpisodesAndFilesThemInTheSeriesFolder(t *testing.T) {
 		t.Fatal(stderr)
 	}
 	want := []string{
-		filepath.Join("Bluey", "Bluey - S01E03 - Hospital.kidsvideo"),
-		filepath.Join("Bluey", "Bluey - S01E05.kidsvideo"),
-		filepath.Join("Bluey", "Bluey - S02E10 - Dance Mode.kidsvideo"),
+		filepath.Join("Bluey", "Bluey - S01E03 - Hospital.shelfvideo"),
+		filepath.Join("Bluey", "Bluey - S01E05.shelfvideo"),
+		filepath.Join("Bluey", "Bluey - S02E10 - Dance Mode.shelfvideo"),
 	}
 	if got := b.library(t); !slices.Equal(got, want) {
 		t.Fatalf("library %v", got)
@@ -254,7 +254,7 @@ func TestPrepareSeriesNamesEpisodesAndFilesThemInTheSeriesFolder(t *testing.T) {
 	// With --series, --title names the single episode.
 	b = newBatch(t, "ep S03E01.mp4")
 	b.run(t, "--series", "Bluey", "--title", "Stickbird", "--dest", b.dest, filepath.Join(b.in, "ep S03E01.mp4"))
-	if got := b.library(t); !slices.Equal(got, []string{filepath.Join("Bluey", "Bluey - S03E01 - Stickbird.kidsvideo")}) {
+	if got := b.library(t); !slices.Equal(got, []string{filepath.Join("Bluey", "Bluey - S03E01 - Stickbird.shelfvideo")}) {
 		t.Fatalf("library %v", got)
 	}
 }
@@ -265,9 +265,9 @@ func TestPrepareSeriesNamesAFileWithoutSeasonAndEpisodeByItsTitle(t *testing.T) 
 		t.Fatal(stderr)
 	}
 	want := []string{
-		filepath.Join("Music", "Music - 1080p.kidsvideo"),
-		filepath.Join("Music", "Music - Coke Studio Piya Ghar Aaya.kidsvideo"),
-		filepath.Join("Music", "Music - S01E01.kidsvideo"),
+		filepath.Join("Music", "Music - 1080p.shelfvideo"),
+		filepath.Join("Music", "Music - Coke Studio Piya Ghar Aaya.shelfvideo"),
+		filepath.Join("Music", "Music - S01E01.shelfvideo"),
 	}
 	if got := b.library(t); !slices.Equal(got, want) {
 		t.Fatalf("library %v", got)
@@ -275,14 +275,14 @@ func TestPrepareSeriesNamesAFileWithoutSeasonAndEpisodeByItsTitle(t *testing.T) 
 	// --title names it.
 	b = newBatch(t, "einaudi.webm")
 	b.run(t, "--series", "Music", "--title", "Ludovico Einaudi - Tiny Desk", "--dest", b.dest, b.in)
-	if got := b.library(t); !slices.Equal(got, []string{filepath.Join("Music", "Music - Ludovico Einaudi - Tiny Desk.kidsvideo")}) {
+	if got := b.library(t); !slices.Equal(got, []string{filepath.Join("Music", "Music - Ludovico Einaudi - Tiny Desk.shelfvideo")}) {
 		t.Fatalf("library %v", got)
 	}
 }
 
 func TestPrepareBatchGoesOnAfterAFailureAndEndsWithASummary(t *testing.T) {
 	b := newBatch(t, "A.mp4", "B.mp4", "C.mp4")
-	os.WriteFile(filepath.Join(b.dest, "C.kidsvideo"), []byte("already"), 0o644)
+	os.WriteFile(filepath.Join(b.dest, "C.shelfvideo"), []byte("already"), 0o644)
 	// B is refused (no audio); A is prepared, C is already there.
 	b.tools.r = &perFile{fakeTools: b.fake, silent: "B.mp4"}
 	missing := filepath.Join(b.in, "gone.mp4")
@@ -299,7 +299,7 @@ func TestPrepareBatchGoesOnAfterAFailureAndEndsWithASummary(t *testing.T) {
 	if len(lines) < 3 || !slices.Equal(lines[len(lines)-3:], tail) {
 		t.Fatalf("stdout ends %q", lines)
 	}
-	if got := b.library(t); !slices.Equal(got, []string{"A.kidsvideo", "C.kidsvideo"}) {
+	if got := b.library(t); !slices.Equal(got, []string{"A.shelfvideo", "C.shelfvideo"}) {
 		t.Fatalf("library %v", got)
 	}
 	// All well: exit 0. A dry run says what it would do.
