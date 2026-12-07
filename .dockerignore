@@ -1,7 +1,7 @@
 *
 !tools/run_prepare.sh
 !go.mod
-!format.json
+!web/format.json
 !main.go
 !prepare.go
 !shelf.go
