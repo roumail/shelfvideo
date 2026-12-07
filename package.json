@@ -1,0 +1,16 @@
+{
+  "name": "shelfvideo",
+  "private": true,
+  "type": "module",
+  "description": "Prepares videos into one-file containers, and the browser reader that plays them. Dev deps are CI-only; web/ has no build step.",
+  "engines": { "node": "26.13.1" },
+  "scripts": {
+    "lint": "eslint test",
+    "test:web": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1",
+    "eslint": "10.15.0",
+    "eslint-plugin-playwright": "2.12.2"
+  }
+}

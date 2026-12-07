@@ -1,5 +1,5 @@
 // shelfvideo: the container the apps add, described in docs/format.md. Its
-// names and format number are in format.json.
+// names and format number are in web/format.json, shared with the browser reader.
 //
 //	shelfvideo prepare [--dest DIR] <videos and folders…>   source videos -> "DIR/<Title>.shelfvideo" (prepare.go)
 //	shelfvideo pack <prepared-parts-folder>   "<dir>/Frozen 2" -> "<dir>/Frozen 2.shelfvideo"
@@ -23,7 +23,7 @@ import (
 	"strings"
 )
 
-//go:embed format.json
+//go:embed web/format.json
 var formatJSON []byte
 
 // The first extension and header are what gets written; the others are only read.

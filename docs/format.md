@@ -13,8 +13,8 @@ from older tools and is refused; prepare it again.
 
 ## format.json
 
-[`format.json`](../format.json) is the only place that names the format. The Go
-tool embeds it, and the browser library reads it.
+[`web/format.json`](../web/format.json) is the only place that names the format.
+The Go tool embeds it, and the browser reader (`web/shelfvideo.js`) fetches it.
 
 - `format`: the number in the header that readers accept.
 - `extensions`: file extensions that count as a container.
