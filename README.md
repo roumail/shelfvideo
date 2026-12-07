@@ -236,8 +236,8 @@ over 2 MB. If `gitleaks` is installed (`brew install gitleaks`) it runs too.
 
 `web/` is the reader the apps copy into `app/vendor/`: it reads, stores and
 plays these files, with its own pinned Shaka Player. Its API and what it
-refuses: [docs/web.md](docs/web.md). Specified, not built yet: its scenarios in
-`test/web/` are `test.fixme`.
+refuses: [docs/web.md](docs/web.md); its scenarios: `test/web/`. An app copies
+`web/` exactly as it is at a release tag into `app/vendor/shelfvideo-<version>/`.
 
 ## The published image
 

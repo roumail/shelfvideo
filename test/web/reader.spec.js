@@ -17,7 +17,7 @@ const refusal = (page, method, name) => page.evaluate(async ([reader, m, n]) => 
 }, [READER, method, name]);
 
 test.describe('Names', () => {
-  test.fixme('Scenario: both extensions count, in any case; nothing else does', async ({ page }) => {
+  test('Scenario: both extensions count, in any case; nothing else does', async ({ page }) => {
     const answers = await page.evaluate(async (reader) => {
       const shelf = await import(reader);
       return ['A.shelfvideo', 'B.KIDSVIDEO', 'C.kidsvideo', 'c.mp4', 'shelfvideo'].map(shelf.isContainer);
@@ -25,7 +25,7 @@ test.describe('Names', () => {
     expect(answers).toEqual([true, true, true, false, false]);
   });
 
-  test.fixme('Scenario: the title is the name without its extension', async ({ page }) => {
+  test('Scenario: the title is the name without its extension', async ({ page }) => {
     const titles = await page.evaluate(async (reader) => {
       const shelf = await import(reader);
       return ['Show - S01E03.shelfvideo', 'Old.KidsVideo'].map(shelf.titleOf);
@@ -33,7 +33,7 @@ test.describe('Names', () => {
     expect(titles).toEqual(['Show - S01E03', 'Old']);
   });
 
-  test.fixme('Scenario: a picked file with another name is refused by its name', async ({ page }) => {
+  test('Scenario: a picked file with another name is refused by its name', async ({ page }) => {
     await offer(page, 'video.mp4', Buffer.from('mp4'));
     expect(await refusal(page, 'fileSource', 'video.mp4'))
       .toBe("video.mp4 isn't a .shelfvideo file");
@@ -41,7 +41,7 @@ test.describe('Names', () => {
 });
 
 test.describe('Header', () => {
-  test.fixme('Scenario: the header gives the title and the original', async ({ page }) => {
+  test('Scenario: the header gives the title and the original', async ({ page }) => {
     await offer(page, 'Test Clip.shelfvideo', await clip());
     const header = await page.evaluate(async (reader) => {
       const shelf = await import(reader);
@@ -51,7 +51,7 @@ test.describe('Header', () => {
     expect(header.original).toMatch(/^sha256:[0-9a-f]{64}$/);
   });
 
-  test.fixme('Scenario: a file made before the rename is read too', async ({ page }) => {
+  test('Scenario: a file made before the rename is read too', async ({ page }) => {
     await offer(page, 'Test Clip.kidsvideo', beforeTheRename(await clip()));
     const header = await page.evaluate(async (reader) => {
       const shelf = await import(reader);
@@ -60,13 +60,13 @@ test.describe('Header', () => {
     expect(header.title).toBe('Test Clip');
   });
 
-  test.fixme('Scenario: a file that is not an archive is refused', async ({ page }) => {
+  test('Scenario: a file that is not an archive is refused', async ({ page }) => {
     await offer(page, 'photo.shelfvideo', Buffer.alloc(2048, 'x'));
     expect(await refusal(page, 'readHeader', 'photo.shelfvideo'))
       .toBe("photo.shelfvideo isn't a readable .shelfvideo file");
   });
 
-  test.fixme('Scenario: a file from older tools, without a header, is refused', async ({ page }) => {
+  test('Scenario: a file from older tools, without a header, is refused', async ({ page }) => {
     await offer(page, 'x.shelfvideo', tar([['x.mpd', '<MPD/>'], ['poster.jpg', 'p'], ['audio.mp4', 'a'], ['video.mp4', 'v']]));
     expect(await refusal(page, 'readHeader', 'x.shelfvideo'))
       .toBe('x.shelfvideo was made by an older version of the tools: prepare it again');
@@ -74,7 +74,7 @@ test.describe('Header', () => {
 });
 
 test.describe('Poster', () => {
-  test.fixme('Scenario: the poster comes as a data: URL of the JPEG', async ({ page }) => {
+  test('Scenario: the poster comes as a data: URL of the JPEG', async ({ page }) => {
     await offer(page, 'Test Clip.shelfvideo', await clip());
     const poster = await page.evaluate(async (reader) => {
       const shelf = await import(reader);
@@ -83,14 +83,14 @@ test.describe('Poster', () => {
     expect(poster).toMatch(/^data:[^,]*;base64,\/9j\//);
   });
 
-  test.fixme('Scenario: a file with a part missing is refused, naming it', async ({ page }) => {
+  test('Scenario: a file with a part missing is refused, naming it', async ({ page }) => {
     const header = '{"format":2,"title":"x"}';
     await offer(page, 'x.shelfvideo', tar([['shelfvideo.json', header], ['x.mpd', '<MPD/>'], ['poster.jpg', 'p'], ['video.mp4', 'v']]));
     expect(await refusal(page, 'readPoster', 'x.shelfvideo'))
       .toBe('missing: audio.mp4');
   });
 
-  test.fixme('Scenario: a file without a manifest is refused', async ({ page }) => {
+  test('Scenario: a file without a manifest is refused', async ({ page }) => {
     const header = '{"format":2,"title":"x"}';
     await offer(page, 'x.shelfvideo', tar([['shelfvideo.json', header], ['poster.jpg', 'p'], ['audio.mp4', 'a'], ['video.mp4', 'v']]));
     expect(await refusal(page, 'readPoster', 'x.shelfvideo'))
@@ -99,7 +99,7 @@ test.describe('Poster', () => {
 });
 
 test.describe('Stored on the device', () => {
-  test.fixme('Scenario: on a P3 screen, a video is stored, listed, and reports its progress to 1', async ({ page }) => {
+  test('Scenario: on a P3 screen, a video is stored, listed, and reports its progress to 1', async ({ page }) => {
     await offer(page, 'Test Clip.shelfvideo', await clip());
     const { stored, listed, lastProgress } = await page.evaluate(async (reader) => {
       const shelf = await import(reader);
@@ -113,7 +113,7 @@ test.describe('Stored on the device', () => {
     expect(lastProgress).toBe(1);
   });
 
-  test.fixme('Scenario: a removed video is no longer listed', async ({ page }) => {
+  test('Scenario: a removed video is no longer listed', async ({ page }) => {
     await offer(page, 'Test Clip.shelfvideo', await clip());
     const listed = await page.evaluate(async (reader) => {
       const shelf = await import(reader);
@@ -126,7 +126,7 @@ test.describe('Stored on the device', () => {
 });
 
 test.describe('Playing', () => {
-  test.fixme('Scenario: a stored video loads paused at 0:00, then plays', async ({ page }) => {
+  test('Scenario: a stored video loads paused at 0:00, then plays', async ({ page }) => {
     await offer(page, 'Test Clip.shelfvideo', await clip());
     const loaded = await page.evaluate(async (reader) => {
       const shelf = await import(reader);
@@ -140,7 +140,7 @@ test.describe('Playing', () => {
     await expectPlaying(page);
   });
 
-  test.fixme('Scenario: a source plays without being stored', async ({ page }) => {
+  test('Scenario: a source plays without being stored', async ({ page }) => {
     await offer(page, 'Test Clip.shelfvideo', await clip());
     const loaded = await page.evaluate(async (reader) => {
       const shelf = await import(reader);
@@ -153,7 +153,7 @@ test.describe('Playing', () => {
     await expectPlaying(page);
   });
 
-  test.fixme('Scenario: unloading stops the video and empties it', async ({ page }) => {
+  test('Scenario: unloading stops the video and empties it', async ({ page }) => {
     await offer(page, 'Test Clip.shelfvideo', await clip());
     await page.evaluate(async (reader) => {
       const shelf = await import(reader);

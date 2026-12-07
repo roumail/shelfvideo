@@ -88,6 +88,8 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci --ignore-scripts
+      - name: The Shaka Player in web/ is the official npm release
+        run: tools/verify-vendor.sh
       - name: Lint the tests (no sleeps allowed)
         run: npm run lint
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
