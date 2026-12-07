@@ -1,0 +1,4 @@
+tools/bin/
+logs/
+.env
+.DS_Store
