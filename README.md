@@ -231,3 +231,27 @@ over 2 MB. If `gitleaks` is installed (`brew install gitleaks`) it runs too.
   is planned to take over `get-packager.sh` too; see `docs/tool.md`.
 - `tools/get-packager.sh` — downloads the pinned Shaka Packager into
   `tools/bin/` (gitignored).
+
+## The published image
+
+Each release publishes `ghcr.io/roumail/shelfvideo:<version>`. Use it by its
+digest, which the release's publish run gives in its summary, and check where
+it was built before using it:
+
+```bash
+gh attestation verify oci://ghcr.io/roumail/shelfvideo@sha256:<digest> --repo roumail/shelfvideo
+docker run --rm -it --user "$(id -u):$(id -g)" \
+  -v ~/Downloads:/in:ro -v ~/"Shelf":/out \
+  ghcr.io/roumail/shelfvideo@sha256:<digest> /in/<the file>
+```
+
+## Releases (owner)
+```bash
+git checkout main && git pull
+tools/release.sh 1.0.0 --dry-run   # first release: explicit version; preview
+tools/release.sh 1.0.0
+tools/release.sh minor             # later: major | minor | patch
+```
+It tags `main`'s current commit (it must have passed CI) and publishes the
+GitHub Release with your own `gh` login. Then approve the run in Actions →
+"Publish image" (environment `release`); it pushes the image for that version.

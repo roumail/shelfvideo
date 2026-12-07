@@ -1,0 +1,140 @@
+name: Publish image
+run-name: Publish ${{ github.event.release.tag_name }}
+
+# A published release (tools/release.sh) builds, checks and pushes the
+# preparation image for its tag.
+on:
+  release:
+    types: [published]
+
+permissions: {}
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/roumail/shelfvideo
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      checks: read
+    outputs:
+      sha: ${{ steps.target.outputs.sha }}
+      version: ${{ steps.target.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - id: target
+        name: Release tag on main, passed CI
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          [[ "$TAG" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)$ ]] || { echo "::error::not a release tag: $TAG"; exit 1; }
+          VERSION="${BASH_REMATCH[1]}"
+          git fetch -q --tags origin main
+          SHA=$(git rev-parse -q --verify "refs/tags/$TAG^{commit}") || { echo "::error::tag $TAG not found"; exit 1; }
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq '.isDraft' | grep -qx false \
+            || { echo "::error::$TAG is not a published release"; exit 1; }
+          git merge-base --is-ancestor "$SHA" origin/main || { echo "::error::$TAG ($SHA) is not on main"; exit 1; }
+          for check in go image; do
+            ok=$(gh api "repos/$GITHUB_REPOSITORY/commits/$SHA/check-runs?check_name=$check&filter=all" \
+              --jq '[.check_runs[] | select(.conclusion == "success")] | length')
+            [ "${ok:-0}" -gt 0 ] || { echo "::error::$TAG ($SHA) has no successful $check check"; exit 1; }
+          done
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+  publish:
+    needs: check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: release
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.check.outputs.sha }}
+          persist-credentials: false
+
+      - name: Build
+        env:
+          SHA: ${{ needs.check.outputs.sha }}
+        run: >-
+          docker build --no-cache
+          --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY"
+          --label "org.opencontainers.image.revision=$SHA"
+          -t shelf-prepare .
+
+      - name: Prepare a 2-second clip and verify it
+        run: |
+          docker run --rm --entrypoint bash shelf-prepare -c '
+            set -euo pipefail
+            mkdir -p /tmp/in /tmp/shelf
+            ffmpeg -v error -f lavfi -i testsrc=duration=2:size=640x360:rate=25 -f lavfi -i sine=duration=2 \
+              -c:v libx264 -c:a aac -shortest "/tmp/in/Test Clip.mp4"
+            SHELF=/tmp/shelf /tools/run_prepare.sh "/tmp/in/Test Clip.mp4"
+            /tools/bin/shelfvideo verify "/tmp/shelf/Test Clip.shelfvideo"'
+
+      # anchore/grype v0.121.1, pinned by digest.
+      - name: No high or critical vulnerabilities
+        run: |
+          docker save shelf-prepare -o "$RUNNER_TEMP/image.tar"
+          docker run --rm -v "$RUNNER_TEMP:/w:ro" \
+            anchore/grype@sha256:6b06708b036f74b2cd70e94b706b4586af96d1932e6ac46255940b2e39dd44a9 \
+            docker-archive:/w/image.tar --fail-on high
+
+      - id: push
+        name: Push the version tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ACTOR: ${{ github.actor }}
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          export DOCKER_CONFIG="$RUNNER_TEMP/docker-config"
+          mkdir -m 700 "$DOCKER_CONFIG"
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
+          if docker manifest inspect "$IMAGE:$VERSION" >/dev/null 2>&1; then
+            echo "::error::$IMAGE:$VERSION already exists"; exit 1
+          fi
+          docker tag shelf-prepare "$IMAGE:$VERSION"
+          docker push "$IMAGE:$VERSION"
+          ref=$(docker inspect --format '{{index .RepoDigests 0}}' "$IMAGE:$VERSION")
+          [[ "$ref" =~ @(sha256:[0-9a-f]{64})$ ]] || { echo "::error::no digest for $IMAGE:$VERSION"; exit 1; }
+          echo "digest=${BASH_REMATCH[1]}" >> "$GITHUB_OUTPUT"
+
+      - name: Log out of the registry
+        if: always()
+        run: |
+          DOCKER_CONFIG="$RUNNER_TEMP/docker-config" docker logout ghcr.io || true
+          rm -rf "$RUNNER_TEMP/docker-config"
+
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+
+      - name: The image to pin
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: |
+          {
+            echo "### $IMAGE:$VERSION"
+            echo
+            echo "Pin: \`$IMAGE@$DIGEST\`"
+            echo
+            echo "Check: \`gh attestation verify oci://$IMAGE@$DIGEST --repo $GITHUB_REPOSITORY\`"
+          } >> "$GITHUB_STEP_SUMMARY"
