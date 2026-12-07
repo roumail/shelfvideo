@@ -2,3 +2,7 @@ tools/bin/
 logs/
 .env
 .DS_Store
+node_modules/
+playwright-report/
+test-results/
+test/web/fixtures/

@@ -232,6 +232,13 @@ over 2 MB. If `gitleaks` is installed (`brew install gitleaks`) it runs too.
 - `tools/get-packager.sh` — downloads the pinned Shaka Packager into
   `tools/bin/` (gitignored).
 
+## The browser reader
+
+`web/` is the reader the apps copy into `app/vendor/`: it reads, stores and
+plays these files, with its own pinned Shaka Player. Its API and what it
+refuses: [docs/web.md](docs/web.md). Specified, not built yet: its scenarios in
+`test/web/` are `test.fixme`.
+
 ## The published image
 
 Each release publishes `ghcr.io/roumail/shelfvideo:<version>`. Use it by its
