@@ -19,6 +19,9 @@ rename that still work: [docs/format.md](docs/format.md).
 
 ## From a new video to the shelf
 
+Setting up a shelf in Google Drive for an app, with its device account and
+Google Cloud project, is a one-time job: [docs/shelf-setup.md](docs/shelf-setup.md).
+
 1. Prepare it (the setup is below):
    ```bash
    tools/run_prepare.sh "<the file>"                       # title from the file name
