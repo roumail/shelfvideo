@@ -7,7 +7,7 @@ uses Shaka. It works on any browser the apps support: nothing in it needs a
 newer iOS than they do.
 
 ```js
-import * as shelf from './vendor/shelfvideo-1.1.0/shelfvideo.js';
+import * as shelf from './vendor/shelfvideo-1.0.0/shelfvideo.js';
 ```
 
 A **source** is `{ name, size, read(start, end) }`, where `read` resolves to an
