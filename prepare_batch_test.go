@@ -91,7 +91,7 @@ func TestPrepareReadsPathsFromStdinWhenGivenNone(t *testing.T) {
 	}
 }
 
-func TestPrepareDestinationComesFromDestElseKidsLibraryElseDotEnv(t *testing.T) {
+func TestPrepareDestinationComesFromDestElseShelfElseDotEnv(t *testing.T) {
 	b := newBatch(t, "Film.mp4")
 	film := filepath.Join(b.in, "Film.mp4")
 	root := filepath.Dir(b.dest)
@@ -99,8 +99,8 @@ func TestPrepareDestinationComesFromDestElseKidsLibraryElseDotEnv(t *testing.T) 
 		os.Mkdir(filepath.Join(root, name), 0o755)
 	}
 	dotEnv := filepath.Join(root, ".env")
-	os.WriteFile(dotEnv, []byte("# comment\nRUN_PREPARE_TMUX=1\nexport KIDS_LIBRARY=\"$ROOT/from-dotenv\"\n"), 0o644)
-	env := map[string]string{"ROOT": root, "KIDS_LIBRARY": filepath.Join(root, "from-env")}
+	os.WriteFile(dotEnv, []byte("# comment\nRUN_PREPARE_TMUX=1\nexport SHELF=\"$ROOT/from-dotenv\"\n"), 0o644)
+	env := map[string]string{"ROOT": root, "SHELF": filepath.Join(root, "from-env")}
 	b.tools.getenv = func(k string) string { return env[k] }
 	b.tools.dotEnv = dotEnv
 	where := func(args ...string) string {
@@ -124,15 +124,15 @@ func TestPrepareDestinationComesFromDestElseKidsLibraryElseDotEnv(t *testing.T) 
 		t.Fatalf("--dest: went to %q", got)
 	}
 	if got := where(); got != "from-env" {
-		t.Fatalf("KIDS_LIBRARY: went to %q", got)
+		t.Fatalf("SHELF: went to %q", got)
 	}
-	delete(env, "KIDS_LIBRARY")
+	delete(env, "SHELF")
 	if got := where(); got != "from-dotenv" {
 		t.Fatalf(".env: went to %q", got)
 	}
 	// Single quotes: no expansion.
-	os.WriteFile(dotEnv, []byte("KIDS_LIBRARY='$ROOT/from-dotenv'\n"), 0o644)
-	if got := dotEnvValue(dotEnv, "KIDS_LIBRARY", b.tools.getenv); got != "$ROOT/from-dotenv" {
+	os.WriteFile(dotEnv, []byte("SHELF='$ROOT/from-dotenv'\n"), 0o644)
+	if got := dotEnvValue(dotEnv, "SHELF", b.tools.getenv); got != "$ROOT/from-dotenv" {
 		t.Fatalf("single quotes: %q", got)
 	}
 	// None of them: the tool says so and stops.

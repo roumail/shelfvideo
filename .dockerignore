@@ -1,7 +1,7 @@
 *
 !tools/run_prepare.sh
-!tools/kidsvideo/go.mod
-!tools/kidsvideo/main.go
-!tools/kidsvideo/prepare.go
-!tools/kidsvideo/shelf.go
+!go.mod
+!main.go
+!prepare.go
+!shelf.go
 !tools/get-packager.sh

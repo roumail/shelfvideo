@@ -1,12 +1,12 @@
-// kidsvideo: the .kidsvideo container, the only format the app adds. Format 2
+// shelfvideo: the .kidsvideo container, the only format the apps add. Format 2
 // is an uncompressed ustar archive of kidsvideo.json ({"format":2,"title":…,"source":…},
 // always first), "<Title>.mpd", poster.jpg, audio.mp4 and video.mp4; the app
 // reads the parts straight out of it (app/local-scheme.js) and refuses files
 // made by older tools, which have no kidsvideo.json.
 //
-//	kidsvideo prepare [--dest DIR] <videos and folders…>   source videos -> "DIR/<Title>.kidsvideo" (prepare.go)
-//	kidsvideo pack <prepared-parts-folder>   "<dir>/Frozen 2" -> "<dir>/Frozen 2.kidsvideo"
-//	kidsvideo verify <file.kidsvideo>        checks it the way the app reads it
+//	shelfvideo prepare [--dest DIR] <videos and folders…>   source videos -> "DIR/<Title>.kidsvideo" (prepare.go)
+//	shelfvideo pack <prepared-parts-folder>   "<dir>/Frozen 2" -> "<dir>/Frozen 2.kidsvideo"
+//	shelfvideo verify <file.kidsvideo>        checks it the way the app reads it
 //
 // Packing the same parts always gives the same bytes: every header has the
 // same time and owner.
@@ -44,7 +44,7 @@ func main() {
 	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
 }
 
-const usage = "usage: kidsvideo prepare [--dest DIR] [--title T] [--series NAME] [--dry-run] <videos and folders…> | kidsvideo pack <prepared-parts-folder> | kidsvideo verify <file.kidsvideo>"
+const usage = "usage: shelfvideo prepare [--dest DIR] [--title T] [--series NAME] [--dry-run] <videos and folders…> | shelfvideo pack <prepared-parts-folder> | shelfvideo verify <file.kidsvideo>"
 
 func run(args []string, stdout, stderr io.Writer) int {
 	return runWith(args, stdout, stderr, realTools())

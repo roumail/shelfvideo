@@ -1,6 +1,6 @@
 package main
 
-// Stage 2 of README.md: kidsvideo prepare. ffprobe, ffmpeg and Shaka Packager
+// Stage 2 of README.md: shelfvideo prepare. ffprobe, ffmpeg and Shaka Packager
 // are faked: the fake answers ffprobe with a described source and makes the
 // files ffmpeg and the packager would make, so prepare runs end to end here.
 // The real tools run in CI through fixtures/generate.sh.
@@ -98,7 +98,7 @@ func newSetup(t *testing.T, source probed, inputName string) setup {
 	packager := filepath.Join(dir, "packager")
 	os.WriteFile(packager, nil, 0o755)
 	fake := &fakeTools{source: source}
-	dest := filepath.Join(dir, "Kids Library")
+	dest := filepath.Join(dir, "Shelf")
 	os.Mkdir(dest, 0o755)
 	return setup{
 		fake:  fake,
@@ -306,7 +306,7 @@ func TestPrepareLeavesNothingBehindWhenItFails(t *testing.T) {
 	for _, tool := range []string{"ffmpeg", "packager"} {
 		s := newSetup(t, bigSource(), "Film.mp4")
 		s.fake.fail = tool
-		before, _ := filepath.Glob(filepath.Join(os.TempDir(), "kidsvideo-*"))
+		before, _ := filepath.Glob(filepath.Join(os.TempDir(), "shelfvideo-*"))
 		code, _, stderr := s.prepare(t)
 		if code != 1 || stderr == "" {
 			t.Fatalf("%s: code %d", tool, code)
@@ -314,7 +314,7 @@ func TestPrepareLeavesNothingBehindWhenItFails(t *testing.T) {
 		if len(entries(t, s.dest)) != 0 {
 			t.Fatalf("%s: dest holds %v", tool, entries(t, s.dest))
 		}
-		if after, _ := filepath.Glob(filepath.Join(os.TempDir(), "kidsvideo-*")); len(after) > len(before) {
+		if after, _ := filepath.Glob(filepath.Join(os.TempDir(), "shelfvideo-*")); len(after) > len(before) {
 			t.Fatalf("%s: work folder left behind", tool)
 		}
 	}
@@ -356,7 +356,7 @@ func TestPrepareShowsProgressOnlyOnATerminal(t *testing.T) {
 func TestPrepareUsage(t *testing.T) {
 	for _, args := range [][]string{{"prepare"}, {"prepare", "--nope", "film.mp4"}} {
 		var out, errOut bytes.Buffer
-		if code := runWith(args, &out, &errOut, toolset{}); code != 2 || !strings.Contains(errOut.String(), "usage: kidsvideo prepare") {
+		if code := runWith(args, &out, &errOut, toolset{}); code != 2 || !strings.Contains(errOut.String(), "usage: shelfvideo prepare") {
 			t.Fatalf("%v: code %d, stderr %q", args, code, errOut.String())
 		}
 	}
