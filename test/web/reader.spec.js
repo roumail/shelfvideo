@@ -90,6 +90,22 @@ test.describe('Header', () => {
     expect(headerReads).toBe(1);
   });
 
+  test('Scenario: the start of a file is read in one go: its header, manifest, poster and the first parts\' headers', async ({ page }) => {
+    const header = '{"format":2,"title":"x"}';
+    const big = 'a'.repeat(100_000); // the audio part ends past the first read
+    await offer(page, 'x.shelfvideo', tar([['shelfvideo.json', header], ['x.mpd', '<MPD/>'], ['poster.jpg', 'p'], ['audio.mp4', big], ['video.mp4', 'v']]));
+    await countReads(page);
+    const reads = await page.evaluate(async (reader) => {
+      const shelf = await import(reader);
+      await shelf.readPoster(counting(shelf.fileSource(await fileAt('x.shelfvideo'))));
+      return window.reads;
+    }, READER);
+    // One read for the start; past it, the video's header and the end of the archive.
+    expect(reads[0]).toEqual([0, 65536]);
+    expect(reads.filter(([start]) => start < 65536)).toHaveLength(1);
+    expect(reads).toHaveLength(3);
+  });
+
   test('Scenario: a file that is not an archive is refused', async ({ page }) => {
     await offer(page, 'photo.shelfvideo', Buffer.alloc(2048, 'x'));
     expect(await refusal(page, 'readHeader', 'photo.shelfvideo'))
