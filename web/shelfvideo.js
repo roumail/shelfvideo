@@ -3,14 +3,17 @@
 
 const here = (file) => new URL(file, import.meta.url).href;
 
-const format = await (await fetch(here('format.json'))).json();
-await new Promise((resolve, reject) => {
-  const script = document.createElement('script');
-  script.src = here('shaka-player-5.3.5.compiled.js');
-  script.onload = resolve;
-  script.onerror = () => reject(new Error('the video player could not be loaded'));
-  document.head.append(script);
-});
+// Both at once: the app can't start before they are here.
+const [format] = await Promise.all([
+  fetch(here('format.json')).then((r) => r.json()),
+  new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = here('shaka-player-5.3.5.compiled.js');
+    script.onload = resolve;
+    script.onerror = () => reject(new Error('the video player could not be loaded'));
+    document.head.append(script);
+  }),
+]);
 shaka.polyfill.installAll();
 
 const EXT = format.extensions[0];
@@ -44,7 +47,19 @@ async function header(source, offset) {
   return { name: new TextDecoder().decode(h.subarray(0, h.indexOf(0))), size, data, next: data + Math.ceil(size / 512) * 512 };
 }
 
-async function readMeta(source) {
+// A source's header is read once: reading it again (readHeader, then load or
+// store) gives the first result. Kept in memory with the source, never stored.
+const metas = new WeakMap();
+function readMeta(source) {
+  if (!metas.has(source)) {
+    const reading = readMetaNow(source);
+    metas.set(source, reading);
+    reading.catch(() => metas.delete(source));
+  }
+  return metas.get(source);
+}
+
+async function readMetaNow(source) {
   const h = await header(source, 0);
   if (!h) throw new Error(`${source.name} isn't a readable ${EXT} file`);
   const meta = format.headers.includes(h.name)
@@ -162,24 +177,95 @@ export async function removeStored(offlineUri) {
 
 // ---------- playing ----------
 
+// A player on a <video>. load() leaves it paused at 0:00; playing is the app's
+// video.play(). prepare() gets one video ready ahead of time (Shaka's preload:
+// the manifest and the first segments, in memory) without touching the <video>.
 export function attach(video) {
-  const host = newHost(); // this player's streamed video, if any
   let player = null;
+  let attached = false;
+  let host = null; // the loaded video's parts, if it is read from a source
+  let prepared = null; // the one video prepared, not loaded yet
+  const handles = new WeakMap(); // handle -> what was prepared
+  const shakaPlayer = () => (player ??= new shaka.Player());
+  const free = (h) => { if (h) registered.delete(h); };
+
+  // What Shaka loads for an offlineUri or a source; a source's parts are
+  // registered under host h.
+  const uriOf = async (what, h) => (typeof what === 'string' ? what : register(await readParts(what), h));
+
+  function release(p) {
+    if (!p || p.released || p.used) return Promise.resolve();
+    p.released = true;
+    if (prepared === p) prepared = null;
+    return p.ready.then(() => p.manager?.destroy()).catch(() => {}).finally(() => free(p.host));
+  }
+
   return {
+    prepare(what) {
+      release(prepared);
+      const p = {
+        name: typeof what === 'string' ? what : what.name, host: newHost(), uri: null, manager: null, error: null, released: false, used: false,
+      };
+      p.ready = (async () => {
+        try {
+          p.uri = await uriOf(what, p.host);
+          // A stored video is on the device already: nothing to get ready.
+          if (typeof what !== 'string' && !p.released) {
+            p.manager = await shakaPlayer().preload(p.uri, 0);
+            await p.manager?.waitForFinish();
+          }
+        } catch (e) {
+          p.error = e;
+        }
+      })();
+      const handle = { ready: p.ready, release: () => release(p) };
+      handles.set(handle, p);
+      prepared = p;
+      return handle;
+    },
     async load(what) {
-      if (!player) {
-        player = new shaka.Player();
-        await player.attach(video);
+      const p = handles.get(what);
+      let next = null;
+      let target;
+      if (p) {
+        if (p.released) throw new Error(`${p.name} was released: prepare it again`);
+        p.used = true;
+        if (prepared === p) prepared = null;
+        await p.ready;
+        next = p.host;
+        if (p.error) {
+          free(next);
+          throw p.error;
+        }
+        target = p.manager ?? p.uri;
+      } else {
+        next = newHost();
+        try {
+          target = await uriOf(what, next);
+        } catch (e) {
+          free(next);
+          throw e;
+        }
       }
-      const uri = typeof what === 'string' ? what : register(await readParts(what), host);
-      await player.load(uri, 0);
+      try {
+        if (!attached) {
+          await shakaPlayer().attach(video);
+          attached = true;
+        }
+        await player.load(target, 0);
+      } finally {
+        free(host);
+        host = next;
+      }
       video.pause();
       video.currentTime = 0;
     },
     async unload() {
       video.pause();
+      await release(prepared);
       if (player) await player.unload();
-      registered.delete(host);
+      free(host);
+      host = null;
     },
   };
 }
