@@ -37,6 +37,32 @@ export function fileSource(file) {
 
 // ---------- the archive ----------
 
+// The start of a file holds its header, manifest, poster and the first parts'
+// headers: it is read in one go, and reads inside it are answered from that
+// one read (each source over the network is a request per read). Kept in
+// memory with the source, never stored.
+const START = 65536;
+const starts = new WeakMap();
+function headed(source) {
+  if (!starts.has(source)) {
+    let start = null;
+    const startRead = () => {
+      start ??= source.read(0, START).then((b) => new Uint8Array(b));
+      start.catch(() => { start = null; });
+      return start;
+    };
+    starts.set(source, {
+      ...source,
+      read: async (from, to) => {
+        if (to > START) return source.read(from, to);
+        const bytes = await startRead();
+        return to <= bytes.length ? bytes.slice(from, to).buffer : source.read(from, to);
+      },
+    });
+  }
+  return starts.get(source);
+}
+
 // The tar header at `offset`, or null at the end of the archive (or if it isn't one).
 async function header(source, offset) {
   const h = new Uint8Array(await source.read(offset, offset + 512));
@@ -59,7 +85,8 @@ function readMeta(source) {
   return metas.get(source);
 }
 
-async function readMetaNow(source) {
+async function readMetaNow(original) {
+  const source = headed(original);
   const h = await header(source, 0);
   if (!h) throw new Error(`${source.name} isn't a readable ${EXT} file`);
   const meta = format.headers.includes(h.name)
@@ -71,8 +98,9 @@ async function readMetaNow(source) {
 
 // The parts after the header, each { name, size, read(start, end) }, checked to
 // form one prepared video.
-async function readParts(source) {
-  const { next } = await readMeta(source);
+async function readParts(original) {
+  const { next } = await readMeta(original);
+  const source = headed(original);
   const parts = [];
   for (let h = await header(source, next); h; h = await header(source, h.next)) {
     const { data } = h;
