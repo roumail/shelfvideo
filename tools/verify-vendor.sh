@@ -4,7 +4,7 @@
 # integrity against the registry; we then compare the file.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-VERSION=5.3.5
+VERSION=5.3.8
 VENDORED="web/shaka-player-$VERSION.compiled.js"
 WORK="$(mktemp -d)"; trap 'rm -rf "$WORK"' EXIT
 ( cd "$WORK" && npm pack "shaka-player@$VERSION" --silent >/dev/null && tar -xzf "shaka-player-$VERSION.tgz" package/dist/shaka-player.compiled.js )
