@@ -73,6 +73,18 @@ fi
 [[ -x "$HERE/bin/shelfvideo" ]] || { echo "shelfvideo not found: install Go (brew install go) and run this again" >&2; exit 1; }
 export PACKAGER="${PACKAGER:-$HERE/bin/packager}"
 
+# The image (and so the apps' CI, which prepares its test clips with it) pins
+# ffmpeg in the Dockerfile. Another ffmpeg here (after a brew upgrade, say)
+# prepares files with a version CI never tested: say so, don't stop. In the
+# image itself there is no Dockerfile, and nothing to compare.
+if [[ -f "$ROOT/Dockerfile" ]]; then
+  pinned="$(sed -nE 's#^FROM mwader/static-ffmpeg:([0-9][0-9.]*)-.*#\1#p' "$ROOT/Dockerfile")"
+  here="$(ffmpeg -version 2>/dev/null | sed -nE '1s/^ffmpeg version n?([0-9][0-9.]*).*/\1/p')"
+  if [[ -n "$pinned" && "$here" != "$pinned" ]]; then
+    echo "warning: this ffmpeg is ${here:-missing}; the image and the apps' CI use $pinned. Prepared files may differ from what CI tests." >&2
+  fi
+fi
+
 # --tmux: run the same job in a detached tmux session, so a long re-encode
 # survives closing the terminal. Paths piped in go to a file next to the log,
 # which the session reads as its stdin (a detached session can't read your
