@@ -203,7 +203,7 @@ test.describe('Playing', () => {
 });
 
 test.describe('Getting a video ready ahead of time', () => {
-  test('Scenario: a prepared source loads paused at 0:00 without reading anything again, then plays', async ({ page }) => {
+  test('Scenario: a prepared source loads paused at 0:00 without reading anything more, then plays', async ({ page }) => {
     await offer(page, 'Test Clip.shelfvideo', await clip());
     await countReads(page);
     const loaded = await page.evaluate(async (reader) => {
@@ -212,16 +212,15 @@ test.describe('Getting a video ready ahead of time', () => {
       const player = shelf.attach(video);
       const next = player.prepare(counting(shelf.fileSource(await fileAt('Test Clip.shelfvideo'))));
       await next.ready;
-      const prepared = window.reads.map(String);
+      const prepared = window.reads.length;
       const untouched = video.readyState === 0 && !video.src;
       window.reads = [];
       await player.load(next);
       return {
-        untouched, prepared: prepared.length, paused: video.paused, at: video.currentTime,
-        again: window.reads.map(String).filter((r) => prepared.includes(r)),
+        untouched, prepared, paused: video.paused, at: video.currentTime, readByLoad: window.reads,
       };
     }, READER);
-    expect(loaded).toEqual({ untouched: true, prepared: expect.any(Number), paused: true, at: 0, again: [] });
+    expect(loaded).toEqual({ untouched: true, prepared: expect.any(Number), paused: true, at: 0, readByLoad: [] });
     expect(loaded.prepared).toBeGreaterThan(0);
     await page.evaluate(() => document.getElementById('video').play());
     await expectPlaying(page);
