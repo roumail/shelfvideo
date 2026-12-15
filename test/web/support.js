@@ -78,3 +78,12 @@ export async function expectPlaying(page) {
   const t0 = await time();
   await expect.poll(time).toBeGreaterThan(t0);
 }
+
+// In the page, `counting(source)` is that source with its reads logged in
+// `window.reads`, as [start, end].
+export async function countReads(page) {
+  await page.evaluate(() => {
+    window.reads = [];
+    window.counting = (s) => ({ ...s, read: (start, end) => { window.reads.push([start, end]); return s.read(start, end); } });
+  });
+}
