@@ -244,7 +244,9 @@ refuses: [docs/web.md](docs/web.md); its scenarios: `test/web/`. An app copies
 
 ## The published image
 
-Each release publishes `ghcr.io/roumail/shelfvideo:<version>`. Use it by its
+A release that changes the image publishes `ghcr.io/roumail/shelfvideo:<version>`;
+a release that changes none of what the image is built from (only the reader,
+say) publishes none, and the newest image is still the one to use. Use it by its
 digest, which the release's publish run gives in its summary, and check where
 it was built before using it:
 
