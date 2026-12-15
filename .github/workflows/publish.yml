@@ -2,7 +2,9 @@ name: Publish image
 run-name: Publish ${{ github.event.release.tag_name }}
 
 # A published release (tools/release.sh) builds, checks and pushes the
-# preparation image for its tag.
+# preparation image for its tag, when the image changes: a release that
+# changes none of the files the image is built from (tools/image-changed.sh)
+# has the image of an earlier release already, and publishes none.
 on:
   release:
     types: [published]
@@ -26,6 +28,7 @@ jobs:
     outputs:
       sha: ${{ steps.target.outputs.sha }}
       version: ${{ steps.target.outputs.version }}
+      publish: ${{ steps.image.outputs.publish }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -53,8 +56,23 @@ jobs:
           echo "sha=$SHA" >> "$GITHUB_OUTPUT"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
+      - id: image
+        name: Does the image change?
+        env:
+          SHA: ${{ steps.target.outputs.sha }}
+        run: |
+          decision=$(tools/image-changed.sh "$SHA")
+          echo "$decision"
+          if [[ "$decision" == publish ]]; then
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            echo "No new image: the image ${decision#skip } is built from the same files." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
   publish:
     needs: check
+    if: needs.check.outputs.publish == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     environment: release

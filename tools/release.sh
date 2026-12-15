@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Cut a release: tag main's current commit as vMAJOR.MINOR.PATCH and publish
-# its GitHub Release. Publishing the release builds and pushes the image
-# ghcr.io/roumail/shelfvideo:MAJOR.MINOR.PATCH (publish.yml), once the owner
-# approves it. Run by the owner, with the owner's own GitHub login — no
+# its GitHub Release. Publishing it builds and pushes the image (publish.yml)
+# ghcr.io/roumail/shelfvideo:MAJOR.MINOR.PATCH, if the image changes, once the
+# owner approves it. Run by the owner, with the owner's own GitHub login — no
 # workflow creates tags.
 #
 #   tools/release.sh minor              # 1.2.3 -> 1.3.0  (new feature)
@@ -68,6 +68,11 @@ sed 's/^/  /' "$NOTES"
 if [[ "$DRY" == --dry-run ]]; then echo "(dry run: nothing created)"; exit 0; fi
 
 gh release create "$TAG" --target "$SHA" --title "$TAG" --notes-file "$NOTES"
-echo "released $TAG. Approve the publish run (environment: release), then follow it with:"
-echo "  gh run list --workflow publish.yml --limit 1"
-echo "Its summary gives the digest to pin."
+case "$(tools/image-changed.sh "$SHA" 2>/dev/null || echo publish)" in
+  publish)
+    echo "released $TAG. It changes the preparation image: approve the publish run (environment: release), then follow it with:"
+    echo "  gh run list --workflow publish.yml --limit 1"
+    echo "Its summary gives the digest to pin." ;;
+  skip*)
+    echo "released $TAG. The preparation image is unchanged: the publish run builds none, and needs no approval." ;;
+esac
