@@ -106,13 +106,8 @@ jobs:
             SHELF=/tmp/shelf /tools/run_prepare.sh "/tmp/in/Test Clip.mp4"
             /tools/bin/shelfvideo verify "/tmp/shelf/Test Clip.shelfvideo"'
 
-      # anchore/grype v0.121.1, pinned by digest.
       - name: No high or critical vulnerabilities
-        run: |
-          docker save shelf-prepare -o "$RUNNER_TEMP/image.tar"
-          docker run --rm -v "$RUNNER_TEMP:/w:ro" \
-            anchore/grype@sha256:6b06708b036f74b2cd70e94b706b4586af96d1932e6ac46255940b2e39dd44a9 \
-            docker-archive:/w/image.tar --fail-on high
+        run: tools/scan-image.sh shelf-prepare HEAD
 
       - id: push
         name: Push the version tag

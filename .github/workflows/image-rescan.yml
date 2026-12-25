@@ -5,16 +5,20 @@ on:
     - cron: '0 7 * * 1'
   workflow_dispatch:
 
-permissions: {}
+permissions:
+  contents: read
 
 jobs:
   scan:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
       # Fails when a vulnerability disclosed since the image was published is
       # high or critical; a failed scheduled run is emailed to the owner.
-      # anchore/grype v0.121.1, pinned by digest: must match publish.yml.
       - name: Newest published image has no high or critical vulnerabilities
         shell: bash
         run: |
@@ -22,7 +26,5 @@ jobs:
             -H "Authorization: Bearer $(curl -fsSL 'https://ghcr.io/token?scope=repository:roumail/shelfvideo:pull' | jq -r .token)" \
             'https://ghcr.io/v2/roumail/shelfvideo/tags/list?n=1000' \
             | jq -r '.tags[]' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1)
-          echo "Scanning ghcr.io/roumail/shelfvideo:$version"
-          docker run --rm \
-            anchore/grype@sha256:6b06708b036f74b2cd70e94b706b4586af96d1932e6ac46255940b2e39dd44a9 \
-            "registry:ghcr.io/roumail/shelfvideo:$version" --fail-on high
+          docker pull -q "ghcr.io/roumail/shelfvideo:$version"
+          tools/scan-image.sh "ghcr.io/roumail/shelfvideo:$version" "v$version"
