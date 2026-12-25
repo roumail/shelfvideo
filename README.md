@@ -257,6 +257,9 @@ docker run --rm -it --user "$(id -u):$(id -g)" \
   ghcr.io/roumail/shelfvideo@sha256:<digest> /in/<the file>
 ```
 
+The newest image is scanned again every Monday (`.github/workflows/image-rescan.yml`);
+the run fails on a high or critical vulnerability.
+
 ## Releases (owner)
 ```bash
 git checkout main && git pull
