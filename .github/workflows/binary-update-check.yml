@@ -1,0 +1,45 @@
+name: Binary update check
+
+on:
+  schedule:
+    - cron: '0 7 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Grype recognises neither binary in the image, so a new release is the
+      # only sign of a fix; a failed scheduled run is emailed to the owner.
+      - name: The image's ffmpeg is the latest static-ffmpeg
+        run: |
+          pinned=$(sed -nE 's#^FROM mwader/static-ffmpeg:([^@]+)@.*#\1#p' Dockerfile)
+          latest=$(curl -fsSL 'https://hub.docker.com/v2/repositories/mwader/static-ffmpeg/tags?page_size=100&ordering=last_updated' \
+            | jq -r '.results[].name' | grep -E '^[0-9]+(\.[0-9]+)+(-[0-9]+)?$' | sort -V | tail -n 1)
+          echo "pinned $pinned, latest $latest"
+          if [ "$pinned" != "$latest" ]; then
+            echo "::error::static-ffmpeg $latest is out; the Dockerfile has $pinned"
+            exit 1
+          fi
+      - name: Shaka Packager is the latest release
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pinned=$(sed -n 's/^VERSION=//p' tools/get-packager.sh)
+          latest=$(gh api repos/shaka-project/shaka-packager/releases/latest --jq .tag_name)
+          echo "pinned $pinned, latest $latest"
+          if [ "$pinned" != "$latest" ]; then
+            echo "::error::Shaka Packager $latest is out; tools/get-packager.sh has $pinned"
+            exit 1
+          fi
