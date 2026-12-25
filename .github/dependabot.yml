@@ -15,3 +15,7 @@ updates:
     groups:
       test-tooling:
         patterns: ["*"]
+  - package-ecosystem: docker           # the Dockerfile's base images: Go, Alpine, static-ffmpeg
+    directory: /
+    schedule:
+      interval: weekly
