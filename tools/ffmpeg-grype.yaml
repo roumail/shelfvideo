@@ -1,0 +1,13 @@
+ignore:
+  - vulnerability: CVE-2021-30473
+    reason: NVD gives the fix as the date 2021-04-07, which every libaom version compares below
+    package: {name: libaom}
+  - vulnerability: CVE-2021-30474
+    reason: NVD gives the fix as the date 2021-03-30, which every libaom version compares below
+    package: {name: libaom}
+  - vulnerability: CVE-2021-30475
+    reason: NVD gives the fix as the date 2021-03-24, which every libaom version compares below
+    package: {name: libaom}
+  - vulnerability: CVE-2025-6021
+    reason: fixed in 2.13.9 too, https://gitlab.gnome.org/GNOME/libxml2/-/blob/2.13/NEWS
+    package: {name: libxml2, version: 2.13.9}

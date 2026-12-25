@@ -258,7 +258,10 @@ docker run --rm -it --user "$(id -u):$(id -g)" \
 ```
 
 The newest image is scanned again every Monday (`.github/workflows/image-rescan.yml`);
-the run fails on a high or critical vulnerability.
+the run fails on a high or critical vulnerability. In ffmpeg, only one with a fix
+listed fails it; those in the libraries built into ffmpeg are only listed, in the
+run's log. A release's publish run makes the same scan (`tools/scan-image.sh`)
+before it pushes the image.
 
 ## Releases (owner)
 ```bash
