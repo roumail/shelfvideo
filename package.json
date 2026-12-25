@@ -9,8 +9,8 @@
     "test:web": "playwright test"
   },
   "devDependencies": {
-    "@playwright/test": "1.65.1",
-    "eslint": "10.15.0",
-    "eslint-plugin-playwright": "2.12.2"
+    "@playwright/test": "1.66.1",
+    "eslint": "10.17.0",
+    "eslint-plugin-playwright": "2.12.3"
   }
 }
