@@ -416,7 +416,7 @@ var (
 	underscores     = regexp.MustCompile(`_+`)
 	releaseTag      = regexp.MustCompile(`(?i)\b(2160p|1080p|720p|576p|480p|4k|uhd|hdr10?|dv|web[- ]?dl|webrip|web|bluray|blu ray|bdrip|brrip|hdtv|dvdrip|remux|amzn|nf|dsnp|hmax|atvp|x26[45]|h ?26[45]|hevc|avc|aac\d?|ac3|eac3|ddp?\d?|dts|truehd|atmos|proper|repack|extended|multi|\d+(?:\.\d+)? ?[mg]b)\b.*$`)
 	manySpaces      = regexp.MustCompile(`\s{2,}`)
-	videoID         = regexp.MustCompile(`\s*\[[A-Za-z0-9_-]{11}\]\s*$`) // yt-dlp's "[WzlO79d3S8c]"
+	videoID         = regexp.MustCompile(`\s*\[[A-Za-z0-9_-]{11}\]\s*$`) // yt-dlp's "[aB3dE5fG7hI]"
 	fullWidthBar    = regexp.MustCompile(`\s*｜\s*`)                      // yt-dlp's stand-in for "|"
 	edges           = regexp.MustCompile(`^[\s\-]+|[\s\-.\[(]+$`)
 	seasonEpisode   = regexp.MustCompile(`[Ss]([0-9]{1,3})[Ee]([0-9]{1,3})`)
@@ -424,12 +424,12 @@ var (
 )
 
 // tidy: dots/underscores become spaces (only when the name has no spaces, so
-// "Mr. Bean" keeps its dot), a leading [group] is dropped, and everything from
+// "Mr. Button" keeps its dot), a leading [group] is dropped, and everything from
 // the first quality/source/size tag on is cut. From yt-dlp names, the video id
 // at the end is dropped and "｜" becomes " - ".
 //
-//	"Frozen.2.2019.1080p.BluRay.1400MB.DD5.1.x264-GalaxyRG" -> "Frozen 2 2019"
-//	"Coke Studio｜ Piya Ghar Aaya [WzlO79d3S8c]" -> "Coke Studio - Piya Ghar Aaya"
+//	"Robot.Picnic.2.2019.1080p.BluRay.1400MB.DD5.1.x264-GRP" -> "Robot Picnic 2 2019"
+//	"Kitchen Band｜ Rainy Song [aB3dE5fG7hI]" -> "Kitchen Band - Rainy Song"
 func tidy(name string) string {
 	name = videoID.ReplaceAllString(name, "")
 	name = fullWidthBar.ReplaceAllString(name, " - ")

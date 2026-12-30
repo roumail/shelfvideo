@@ -3,7 +3,7 @@
 One prepared video is one file: a plain, uncompressed ustar archive of
 
 1. the header, a small JSON file, always first:
-   `{"format":2,"title":"Frozen 2","source":"sha256:…"}`. `source` is the
+   `{"format":2,"title":"Robot Picnic 2","source":"sha256:…"}`. `source` is the
    original's fingerprint, set by `prepare`; files packed by hand have none.
 2. `<Title>.mpd`, the DASH manifest;
 3. `poster.jpg`, `audio.mp4` and `video.mp4`.

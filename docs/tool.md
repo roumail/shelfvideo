@@ -55,8 +55,8 @@ implementing until `go test` is green.
   from the repo's `.env` (two folders up from `tools/bin/shelfvideo`). None of
   them: the tool says so and stops. It must exist: a typo or a drive that
   isn't mounted is refused, not created.
-- **Titles:** the file name tidied ("Frozen.2.2019.1080p.BluRay.x264-GRP" →
-  "Frozen 2 2019"; from yt-dlp, "Song｜ Artist [WzlO79d3S8c]" → "Song -
+- **Titles:** the file name tidied ("Robot.Picnic.2.2019.1080p.BluRay.x264-GRP" →
+  "Robot Picnic 2 2019"; from yt-dlp, "Song｜ Artist [aB3dE5fG7hI]" → "Song -
   Artist"); `--title` sets it for a single input. A title from the file name
   that is over 95 bytes is cut at a word to fit, and the tool says so; a
   `--title` over 95 bytes is refused. Any letters work (accents, other

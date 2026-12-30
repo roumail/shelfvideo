@@ -6,8 +6,8 @@ synced to Google Drive, that the apps read from.
 
 ```
 Shelf/
-  The Snowy Day.shelfvideo        ← the file name is the title the apps show
-  Bluey/Bluey - S01E03 - Keepy Uppy.shelfvideo
+  The Sleepy Teapot.shelfvideo    ← the file name is the title the apps show
+  Wobble Town/Wobble Town - S01E03 - Balloon Day.shelfvideo
 ```
 
 A `.shelfvideo` (format 2) is a plain, uncompressed `tar`: a small
@@ -25,8 +25,8 @@ Google Cloud project, is a one-time job: [docs/shelf-setup.md](docs/shelf-setup.
 1. Prepare it (the setup is below):
    ```bash
    tools/run_prepare.sh "<the file>"                       # title from the file name
-   tools/run_prepare.sh --title "Frozen 2" "<the file>"
-   tools/run_prepare.sh --series "Kipper the Dog" "<a folder>"
+   tools/run_prepare.sh --title "Robot Picnic 2" "<the file>"
+   tools/run_prepare.sh --series "Marble Mice" "<a folder>"
    ```
    Add `--tmux` for a long film: it keeps running after the terminal closes.
 2. Google Drive for desktop uploads `Shelf/<Title>.shelfvideo` (or
@@ -55,10 +55,10 @@ Then mount the folder with your videos as `/in` and your library folder as
 ```bash
 docker run --rm -it --user "$(id -u):$(id -g)" \
   -v ~/Downloads:/in:ro -v ~/"Shelf":/out \
-  shelf-prepare /in/Frozen.2.2019.1080p.WEB-DL.mkv
+  shelf-prepare /in/Robot.Picnic.2.2019.1080p.WEB-DL.mkv
 ```
 
-- A whole folder: `shelf-prepare /in`. A series: `shelf-prepare --series "Bluey" /in/Bluey`.
+- A whole folder: `shelf-prepare /in`. A series: `shelf-prepare --series "Wobble Town" "/in/Wobble Town"`.
   Every option below works the same way.
 - `-it` shows the re-encoding progress bar; leave it out to pipe paths in
   (`ls *.mp4 | sed 's|^|/in/|' | docker run --rm -i ... shelf-prepare`).
@@ -114,18 +114,18 @@ ls *.mp4 | tools/run_prepare.sh        # paths on stdin, one per line
 
 One file, with a clean title (handy for long download names):
 ```bash
-tools/run_prepare.sh --title "The Snowy Day" ~/Downloads/The.Snowy.Day.2016.1080p.WEB-DL.mkv
+tools/run_prepare.sh --title "The Sleepy Teapot" ~/Downloads/The.Sleepy.Teapot.2016.1080p.WEB-DL.mkv
 ```
 
 One file, title taken from the file name:
 ```bash
-tools/run_prepare.sh ~/Videos/"Bluey - Keepy Uppy.mp4"
+tools/run_prepare.sh ~/Videos/"Wobble Town - Balloon Day.mp4"
 ```
 
 Everything matching a pattern in the current folder, piped in (populates
 `SHELF`):
 ```bash
-cd ~/Downloads/Bluey
+cd ~/Downloads/"Wobble Town"
 ls *.mp4 | run_prepare
 ```
 
@@ -136,7 +136,7 @@ find ~/Downloads -iname '*.mkv' -o -iname '*.mp4' | run_prepare
 
 A whole folder (batch):
 ```bash
-tools/run_prepare.sh ~/Videos/Bluey/
+tools/run_prepare.sh ~/Videos/"Wobble Town"/
 ```
 
 Several files and folders at once, into a different destination:
@@ -169,31 +169,31 @@ Pass `--series` and the episodes get titles the apps understand
 (`Name - S01E03 - Episode title`) and go into a folder per series:
 
 ```bash
-run_prepare --series "Bluey" ~/Downloads/Bluey/          # whole season folder
-ls Bluey*.mkv | run_prepare --series "Bluey"              # piped
-run_prepare --series "Bluey" --title "Keepy Uppy" ep3.mkv # name one episode yourself
+run_prepare --series "Wobble Town" ~/Downloads/"Wobble Town"/  # whole season folder
+ls Wobble*.mkv | run_prepare --series "Wobble Town"               # piped
+run_prepare --series "Wobble Town" --title "Balloon Day" ep3.mkv  # name one episode yourself
 ```
 
 ```
 Shelf/
-  Bluey/
-    Bluey - S01E01 - Magic Xylophone/   (Bluey - S01E01 - Magic Xylophone.mpd + 3 files)
-    Bluey - S01E03 - Keepy Uppy/
-  The Snowy Day/                        (standalone videos stay at the top level)
+  Wobble Town/
+    Wobble Town - S01E01 - The Lost Kite/   (Wobble Town - S01E01 - The Lost Kite.mpd + 3 files)
+    Wobble Town - S01E03 - Balloon Day/
+  The Sleepy Teapot/                      (standalone videos stay at the top level)
 ```
 
 - A file name with its season and episode (`S01E03`, `s1e3` or `1x03`) gets
   the title `Name - S01E03 - Episode title`. The episode title is the text
   after that tag, with dots/underscores turned into spaces and release tags
   (`1080p`, `WEB-DL`, `x264`, …) cut off:
-  `Bluey.S01E03.Keepy.Uppy.1080p.WEB-DL.mkv` → `Bluey - S01E03 - Keepy Uppy`.
+  `Wobble.Town.S01E03.Balloon.Day.1080p.WEB-DL.mkv` → `Wobble Town - S01E03 - Balloon Day`.
 - Any other file gets `Name - Title`, from its tidied file name or `--title`.
   That makes a collection without order: `run_prepare --series "Music" --title
-  "Ludovico Einaudi - Tiny Desk" einaudi.webm` → `Music - Ludovico Einaudi - Tiny Desk`.
+  "The Teaspoon Trio - Rainy Song" teaspoons.webm` → `Music - The Teaspoon Trio - Rainy Song`.
 - In youtube-clone, a series is one tile: the numbered episodes in episode order,
   then the others A–Z. Videos you prepared without `--series` join a series
-  too when their title starts with its name and ` - ` (`Bluey - Hotel Bluey`
-  joins `Bluey`); a name before ` - ` that only one video has stays a
+  too when their title starts with its name and ` - `
+  (`Wobble Town - Hotel Wobble` joins `Wobble Town`); a name before ` - ` that only one video has stays a
   standalone video.
 
 ### What it does
@@ -216,7 +216,7 @@ Shelf/
 - Keeps going if one video fails, and prints a summary at the end
   (exit code is non-zero if anything failed).
 
-Batch titles come from the file names, tidied: dots/underscores become spaces and release tags are cut (`Frozen.2.2019.1080p.BluRay.x264-GRP` → `Frozen 2 2019`); a yt-dlp video id (`[WzlO79d3S8c]`) is dropped and `｜` becomes ` - `. A title over 95 bytes is cut at a word to fit. For nicer titles in a batch, rename the
+Batch titles come from the file names, tidied: dots/underscores become spaces and release tags are cut (`Robot.Picnic.2.2019.1080p.BluRay.x264-GRP` → `Robot Picnic 2 2019`); a yt-dlp video id (`[aB3dE5fG7hI]`) is dropped and `｜` becomes ` - `. A title over 95 bytes is cut at a word to fit. For nicer titles in a batch, rename the
 files first, or prepare those one at a time with `--title`.
 
 ## Commit hygiene (once per clone)
