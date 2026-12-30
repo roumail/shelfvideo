@@ -52,11 +52,11 @@ func TestPackThenVerify(t *testing.T) {
 }
 
 func TestPackWritesThePartsInOrderAsPlainUstarWithFixedTimesAndOwners(t *testing.T) {
-	dir := preparedFolder(t, "Frozen 2")
+	dir := preparedFolder(t, "Robot Picnic 2")
 	if code, _, stderr := cli("pack", dir); code != 0 {
 		t.Fatalf("pack: %s", stderr)
 	}
-	data, err := os.ReadFile(filepath.Join(filepath.Dir(dir), "Frozen 2.shelfvideo"))
+	data, err := os.ReadFile(filepath.Join(filepath.Dir(dir), "Robot Picnic 2.shelfvideo"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -72,7 +72,7 @@ func TestPackWritesThePartsInOrderAsPlainUstarWithFixedTimesAndOwners(t *testing
 		}
 		names = append(names, h.Name)
 		if h.Name == "shelfvideo.json" {
-			if body, _ := io.ReadAll(r); string(body) != `{"format":2,"title":"Frozen 2"}`+"\n" {
+			if body, _ := io.ReadAll(r); string(body) != `{"format":2,"title":"Robot Picnic 2"}`+"\n" {
 				t.Fatalf("shelfvideo.json %q", body)
 			}
 		}
@@ -80,14 +80,14 @@ func TestPackWritesThePartsInOrderAsPlainUstarWithFixedTimesAndOwners(t *testing
 			t.Fatalf("%s: header %+v", h.Name, h)
 		}
 	}
-	want := []string{"shelfvideo.json", "Frozen 2.mpd", "poster.jpg", "audio.mp4", "video.mp4"}
+	want := []string{"shelfvideo.json", "Robot Picnic 2.mpd", "poster.jpg", "audio.mp4", "video.mp4"}
 	if strings.Join(names, "|") != strings.Join(want, "|") {
 		t.Fatalf("parts %q, want %q", names, want)
 	}
 }
 
 func TestPackTakesATitleThatIsNotASCII(t *testing.T) {
-	title := "Petit Ours Brun - Le Café ｜ Sesame Street：Tiny Desk"
+	title := "Petit Chou Bleu - Le Café ｜ Teapot Street：Rainy Song"
 	dir := preparedFolder(t, title)
 	if code, _, stderr := cli("pack", dir); code != 0 {
 		t.Fatalf("pack: %s", stderr)

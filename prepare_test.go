@@ -136,16 +136,16 @@ func reencodeArgs(t *testing.T, f *fakeTools) []string {
 }
 
 func TestPrepareWritesOneFormat2FileNamedAfterTheTitle(t *testing.T) {
-	s := newSetup(t, smallSource(), "The Snowy Day.mp4")
+	s := newSetup(t, smallSource(), "The Sleepy Teapot.mp4")
 	code, stdout, stderr := s.prepare(t)
 	if code != 0 {
 		t.Fatalf("code %d, stderr %q", code, stderr)
 	}
-	out := filepath.Join(s.dest, "The Snowy Day.shelfvideo")
-	if got := entries(t, s.dest); !slices.Equal(got, []string{"The Snowy Day.shelfvideo"}) {
+	out := filepath.Join(s.dest, "The Sleepy Teapot.shelfvideo")
+	if got := entries(t, s.dest); !slices.Equal(got, []string{"The Sleepy Teapot.shelfvideo"}) {
 		t.Fatalf("dest holds %v", got)
 	}
-	if msg, err := verify(out); err != nil || !strings.Contains(msg, `"The Snowy Day"`) {
+	if msg, err := verify(out); err != nil || !strings.Contains(msg, `"The Sleepy Teapot"`) {
 		t.Fatalf("verify: %q, %v", msg, err)
 	}
 	if !strings.Contains(stdout, "prepared: "+out) {
@@ -170,11 +170,11 @@ func TestPrepareTakesATitleWithACommaOrEquals(t *testing.T) {
 }
 
 func TestPrepareTitleOptionNamesTheFile(t *testing.T) {
-	s := newSetup(t, smallSource(), "snowy.day.2016.1080p.mkv")
-	if code, _, stderr := s.prepare(t, "--title", "The Snowy Day"); code != 0 {
+	s := newSetup(t, smallSource(), "sleepy.teapot.2016.1080p.mkv")
+	if code, _, stderr := s.prepare(t, "--title", "The Sleepy Teapot"); code != 0 {
 		t.Fatal(stderr)
 	}
-	if got := entries(t, s.dest); !slices.Equal(got, []string{"The Snowy Day.shelfvideo"}) {
+	if got := entries(t, s.dest); !slices.Equal(got, []string{"The Sleepy Teapot.shelfvideo"}) {
 		t.Fatalf("dest holds %v", got)
 	}
 }
