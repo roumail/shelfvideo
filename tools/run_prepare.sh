@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Prepare one or many videos for the shelf: a launcher for
 # "shelfvideo prepare" (the Go program in the repo root), which does the work (folders, stdin,
-# the destination, titles, series, the batch summary). This script builds the
+# the destination, titles, the batch summary). This script builds the
 # tool when Go is installed, fetches the pinned Shaka Packager, and with --tmux
 # runs the job detached. See README.md for examples.
 #
-#   tools/run_prepare.sh [--tmux | --no-tmux] [--dest DIR] [--title "T"] [--series "S"] [--dry-run] INPUT...
+#   tools/run_prepare.sh [--tmux | --no-tmux] [--dest DIR] [--title "T"] [--dry-run] INPUT...
 #   ls *.mp4 | tools/run_prepare.sh          (paths on stdin, one per line)
 #
 # INPUT: video files and/or folders (folders are searched recursively for
@@ -16,10 +16,8 @@
 #          in the repo root (gitignored; copy .env.example).
 # --title: title for a single input file. Otherwise the file name is tidied:
 #          "Robot.Picnic.2.2019.1080p.BluRay.x264-GRP" -> "Robot Picnic 2 2019".
-#          With --series it's the episode title.
-# --series: these are episodes of NAME, filed under DEST/NAME/. A file name
-#          with its season and episode (S01E03 / s1e3 / 1x03) becomes
-#          "NAME - S01E03 - Episode title"; any other, "NAME - Title".
+#          A season and episode in it (S01E03 / s1e3 / 1x03) make it
+#          "Name - S01E03 - Episode title".
 # --dry-run: say, per video, what would be copied or re-encoded; write nothing.
 # --tmux:  run the job detached in a tmux session (survives closing the
 #          terminal); prints how to watch it. Needs tmux (brew install tmux).

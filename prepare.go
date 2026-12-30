@@ -3,7 +3,7 @@ package main
 // shelfvideo prepare: source videos -> "<dest>/<Title>.shelfvideo" (stages 2 and 3
 // in README.md). ffprobe, ffmpeg and Shaka Packager do the work; this decides
 // what to ask of them, and writes each file all or nothing. Stage 3 (folders,
-// stdin, the destination, titles, series, the batch) is runPrepare.
+// stdin, the destination, titles, the batch) is runPrepare.
 
 import (
 	"bufio"
@@ -394,7 +394,7 @@ func copyFile(from, to string) error {
 	return dst.Close()
 }
 
-const prepareUsage = "usage: shelfvideo prepare [--dest DIR] [--title T] [--series NAME] [--dry-run] <videos and folders…>  (no inputs: paths from stdin)"
+const prepareUsage = "usage: shelfvideo prepare [--dest DIR] [--title T] [--dry-run] <videos and folders…>  (no inputs: paths from stdin)"
 
 // Folders are searched for these.
 var videoExts = map[string]bool{".mp4": true, ".m4v": true, ".mov": true, ".mkv": true, ".webm": true, ".avi": true}
@@ -432,8 +432,10 @@ var (
 	videoID         = regexp.MustCompile(`\s*\[[A-Za-z0-9_-]{11}\]\s*$`) // yt-dlp's "[aB3dE5fG7hI]"
 	fullWidthBar    = regexp.MustCompile(`\s*｜\s*`)                      // yt-dlp's stand-in for "|"
 	edges           = regexp.MustCompile(`^[\s\-]+|[\s\-.\[(]+$`)
-	seasonEpisode   = regexp.MustCompile(`[Ss]([0-9]{1,3})[Ee]([0-9]{1,3})`)
-	crossEpisode    = regexp.MustCompile(`(?:^|[^0-9])(([0-9]{1,2})x([0-9]{1,3}))(?:[^0-9]|$)`)
+	// Any video's name is searched for these, so they stand on their own, and
+	// 1x03 needs its two digits: "4x4" and "5.1x264" aren't episodes.
+	seasonEpisode = regexp.MustCompile(`(?:^|[^\p{L}0-9])[Ss]([0-9]{1,3})[Ee]([0-9]{1,3})(?:[^0-9]|$)`)
+	crossEpisode  = regexp.MustCompile(`(?:^|[^\p{L}0-9])([0-9]{1,2})x([0-9]{2})(?:[^\p{L}0-9]|$)`)
 )
 
 // tidy: dots/underscores become spaces (only when the name has no spaces, so
@@ -479,34 +481,30 @@ func shortenTo(title string, max int) string {
 	return cut
 }
 
-// episodeTitle: "NAME - S01E03 - Episode title" from a file name carrying its
-// season and episode (S01E03, s1e3, 1x03); the episode title is the tidied
-// text after them, unless given. Without season and episode, "NAME - Title"
-// with the tidied file name (or the given title): the app lists it after the
-// numbered episodes.
-func episodeTitle(stem, series, given string) string {
-	var tag, season, episode string
-	if m := seasonEpisode.FindStringSubmatch(stem); m != nil {
-		tag, season, episode = m[0], m[1], m[2]
-	} else if m := crossEpisode.FindStringSubmatch(stem); m != nil {
-		tag, season, episode = m[1], m[2], m[3]
-	} else {
-		if given == "" {
-			if given = tidy(stem); given == "" {
-				given = stem
-			}
+// titleFrom: the title a file name gives. With a season and episode (S01E03,
+// s1e3, 1x03) it is "Name - S01E03 - Episode title", leaving out what the file
+// name doesn't have; the apps order episodes by it. Any other name is tidied. A
+// name that tidies to nothing is kept as it is.
+func titleFrom(stem string) string {
+	name := videoID.ReplaceAllString(stem, "") // an id could look like an episode
+	m := seasonEpisode.FindStringSubmatchIndex(name)
+	if m == nil {
+		m = crossEpisode.FindStringSubmatchIndex(name)
+	}
+	if m == nil {
+		if title := tidy(stem); title != "" {
+			return title
 		}
-		return series + " - " + given
+		return stem
 	}
-	if given == "" {
-		_, after, _ := strings.Cut(stem, tag)
-		given = tidy(after)
+	season, _ := strconv.Atoi(name[m[2]:m[3]])
+	episode, _ := strconv.Atoi(name[m[4]:m[5]])
+	title := fmt.Sprintf("S%02dE%02d", season, episode)
+	if show := tidy(name[:m[0]]); show != "" {
+		title = show + " - " + title
 	}
-	s, _ := strconv.Atoi(season)
-	e, _ := strconv.Atoi(episode)
-	title := fmt.Sprintf("%s - S%02dE%02d", series, s, e)
-	if given != "" {
-		title += " - " + given
+	if rest := tidy(strings.TrimLeft(name[m[5]:], ")] ")); rest != "" {
+		title += " - " + rest
 	}
 	return title
 }
@@ -558,13 +556,12 @@ func parseInterspersed(f *flag.FlagSet, args []string) ([]string, error) {
 	}
 }
 
-// runPrepare: shelfvideo prepare [--dest DIR] [--title T] [--series NAME] [--dry-run] <videos and folders…>
+// runPrepare: shelfvideo prepare [--dest DIR] [--title T] [--dry-run] <videos and folders…>
 func runPrepare(args []string, stdout, stderr io.Writer, t toolset) int {
 	f := flag.NewFlagSet("prepare", flag.ContinueOnError)
 	f.SetOutput(stderr)
 	dest := f.String("dest", "", "where the "+ext+" files go (default: SHELF)")
-	title := f.String("title", "", "the title of a single video (default: the file name, tidied); with --series, the episode title")
-	series := f.String("series", "", "these are episodes of NAME, filed under DEST/NAME/")
+	title := f.String("title", "", "the title of a single video (default: the file name, tidied)")
 	dryRun := f.Bool("dry-run", false, "say what would be done, write nothing")
 	inputs, err := parseInterspersed(f, args)
 	if err != nil {
@@ -625,14 +622,9 @@ func runPrepare(args []string, stdout, stderr io.Writer, t toolset) int {
 	done, skipped := 0, 0
 	for _, file := range files {
 		stem := strings.TrimSuffix(filepath.Base(file), filepath.Ext(file))
-		name, dir := *title, library
-		if *series != "" {
-			name = episodeTitle(stem, *series, *title)
-			dir = filepath.Join(library, *series)
-		} else if name == "" {
-			if name = tidy(stem); name == "" {
-				name = stem
-			}
+		name := *title
+		if name == "" {
+			name = titleFrom(stem)
 		}
 		long := name
 		if *title == "" {
@@ -642,7 +634,7 @@ func runPrepare(args []string, stdout, stderr io.Writer, t toolset) int {
 		if name != long {
 			indented("title shortened to fit (max 95 bytes): " + long)
 		}
-		wasThere, err := prepare(t, file, dir, name, *dryRun, indented, on)
+		wasThere, err := prepare(t, file, library, name, *dryRun, indented, on)
 		switch {
 		case err != nil:
 			fmt.Fprintln(stderr, "   "+err.Error())
