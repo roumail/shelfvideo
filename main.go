@@ -2,7 +2,7 @@
 // names and format number are in web/format.json, shared with the browser reader.
 //
 //	shelfvideo prepare [--dest DIR] <videos and folders…>   source videos -> "DIR/<Title>.shelfvideo" (prepare.go)
-//	shelfvideo pack <prepared-parts-folder>   "<dir>/Frozen 2" -> "<dir>/Frozen 2.shelfvideo"
+//	shelfvideo pack <prepared-parts-folder>   "<dir>/Robot Picnic 2" -> "<dir>/Robot Picnic 2.shelfvideo"
 //	shelfvideo verify <file.shelfvideo>       checks it the way the apps read it
 //
 // Packing the same parts always gives the same bytes: every header has the

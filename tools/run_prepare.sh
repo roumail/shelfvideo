@@ -15,7 +15,7 @@
 #          exist). Default: $SHELF, from the environment or from .env
 #          in the repo root (gitignored; copy .env.example).
 # --title: title for a single input file. Otherwise the file name is tidied:
-#          "Frozen.2.2019.1080p.BluRay.x264-GRP" -> "Frozen 2 2019".
+#          "Robot.Picnic.2.2019.1080p.BluRay.x264-GRP" -> "Robot Picnic 2 2019".
 #          With --series it's the episode title.
 # --series: these are episodes of NAME, filed under DEST/NAME/. A file name
 #          with its season and episode (S01E03 / s1e3 / 1x03) becomes
