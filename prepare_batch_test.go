@@ -150,42 +150,42 @@ func TestPrepareDestinationComesFromDestElseShelfElseDotEnv(t *testing.T) {
 
 func TestPrepareTidiesTheTitleFromTheFileName(t *testing.T) {
 	for name, want := range map[string]string{
-		"Frozen.2.2019.1080p.BluRay.1400MB.DD5.1.x264-GalaxyRG": "Frozen 2 2019",
-		"[GRP] Some_Film 720p":      "Some Film",
-		"Mr. Bean":                  "Mr. Bean",
-		"Bluey - Keepy Uppy":        "Bluey - Keepy Uppy",
-		"The.Snowy.Day.2016.WEB-DL": "The Snowy Day 2016",
-		"Show - S01E03":             "Show - S01E03",
-		"raw-vp9":                   "raw-vp9",
-		"Coke Studio Season 11｜ Piya Ghar Aaya｜ Fareed Ayaz [WzlO79d3S8c]": "Coke Studio Season 11 - Piya Ghar Aaya - Fareed Ayaz",
+		"Robot.Picnic.2.2019.1080p.BluRay.1400MB.DD5.1.x264-GRP": "Robot Picnic 2 2019",
+		"[GRP] Some_Film 720p":          "Some Film",
+		"Mr. Button":                    "Mr. Button",
+		"Wobble Town - Balloon Day":     "Wobble Town - Balloon Day",
+		"The.Sleepy.Teapot.2016.WEB-DL": "The Sleepy Teapot 2016",
+		"Show - S01E03":                 "Show - S01E03",
+		"raw-vp9":                       "raw-vp9",
+		"Soup Studio Season 11｜ Rainy Day Song｜ Tilly Spoon [aB3dE5fG7hI]": "Soup Studio Season 11 - Rainy Day Song - Tilly Spoon",
 		"Song [Live]": "Song [Live]",
 	} {
 		if got := tidy(name); got != want {
 			t.Errorf("tidy(%q) = %q, want %q", name, got, want)
 		}
 	}
-	b := newBatch(t, "Frozen.2.2019.1080p.BluRay.x264-GRP.mkv", "1080p.mp4")
+	b := newBatch(t, "Robot.Picnic.2.2019.1080p.BluRay.x264-GRP.mkv", "1080p.mp4")
 	if code, _, stderr := b.run(t, "--dest", b.dest, b.in); code != 0 {
 		t.Fatal(stderr)
 	}
 	// A name that tidies to nothing keeps the file name.
-	if got := b.library(t); !slices.Equal(got, []string{"1080p.shelfvideo", "Frozen 2 2019.shelfvideo"}) {
+	if got := b.library(t); !slices.Equal(got, []string{"1080p.shelfvideo", "Robot Picnic 2 2019.shelfvideo"}) {
 		t.Fatalf("library %v", got)
 	}
 }
 
 func TestPrepareShortensATitleFromTheFileNameToFit(t *testing.T) {
-	long := "Coke Studio Season 11｜ Piya Ghar Aaya｜ Fareed Ayaz｜ Abu Muhammad Qawwal and Brothers｜ A Very Long Upload Name [WzlO79d3S8c].webm"
+	long := "Soup Studio Season 11｜ Rainy Day Song｜ Tilly Spoon｜ Old Barnaby Teacup and Daughters｜ A Very Long Upload Name [aB3dE5fG7hI].webm"
 	b := newBatch(t, long)
 	code, stdout, stderr := b.run(t, "--dest", b.dest, b.in)
 	if code != 0 {
 		t.Fatal(stderr)
 	}
-	short := "Coke Studio Season 11 - Piya Ghar Aaya - Fareed Ayaz - Abu Muhammad Qawwal and Brothers - A"
+	short := "Soup Studio Season 11 - Rainy Day Song - Tilly Spoon - Old Barnaby Teacup and Daughters - A"
 	if got := b.library(t); !slices.Equal(got, []string{short + ".shelfvideo"}) {
 		t.Fatalf("library %v", got)
 	}
-	if !strings.Contains(stdout, "== "+short+"\n   title shortened to fit (max 95 bytes): Coke Studio Season 11 - Piya Ghar Aaya - Fareed Ayaz - Abu Muhammad Qawwal and Brothers - A Very Long Upload Name\n") {
+	if !strings.Contains(stdout, "== "+short+"\n   title shortened to fit (max 95 bytes): Soup Studio Season 11 - Rainy Day Song - Tilly Spoon - Old Barnaby Teacup and Daughters - A Very Long Upload Name\n") {
 		t.Fatalf("stdout %q", stdout)
 	}
 	// A title typed with --title is never cut.
@@ -213,11 +213,11 @@ func TestShortenCutsAtAWordElseALetterBoundary(t *testing.T) {
 }
 
 func TestPrepareTitleOptionNamesASingleInput(t *testing.T) {
-	b := newBatch(t, "snowy.day.2016.1080p.mkv", "other.mp4")
-	if code, _, stderr := b.run(t, "--title", "The Snowy Day", "--dest", b.dest, filepath.Join(b.in, "snowy.day.2016.1080p.mkv")); code != 0 {
+	b := newBatch(t, "sleepy.teapot.2016.1080p.mkv", "other.mp4")
+	if code, _, stderr := b.run(t, "--title", "The Sleepy Teapot", "--dest", b.dest, filepath.Join(b.in, "sleepy.teapot.2016.1080p.mkv")); code != 0 {
 		t.Fatal(stderr)
 	}
-	if got := b.library(t); !slices.Equal(got, []string{"The Snowy Day.shelfvideo"}) {
+	if got := b.library(t); !slices.Equal(got, []string{"The Sleepy Teapot.shelfvideo"}) {
 		t.Fatalf("library %v", got)
 	}
 	code, _, stderr := b.run(t, "--title", "Both", "--dest", b.dest, b.in)
@@ -236,46 +236,46 @@ func TestPrepareTitleOptionNamesASingleInput(t *testing.T) {
 
 func TestPrepareSeriesNamesEpisodesAndFilesThemInTheSeriesFolder(t *testing.T) {
 	b := newBatch(t,
-		"Bluey.S01E03.Hospital.1080p.WEB.mkv",
-		"bluey s2e10 - Dance Mode.mp4",
-		"Bluey 1x05.mp4",
+		"Wobble.Town.S01E03.Picnic.1080p.WEB.mkv",
+		"wobble town s2e10 - Puddle Day.mp4",
+		"Wobble Town 1x05.mp4",
 	)
-	if code, _, stderr := b.run(t, "--series", "Bluey", "--dest", b.dest, b.in); code != 0 {
+	if code, _, stderr := b.run(t, "--series", "Wobble Town", "--dest", b.dest, b.in); code != 0 {
 		t.Fatal(stderr)
 	}
 	want := []string{
-		filepath.Join("Bluey", "Bluey - S01E03 - Hospital.shelfvideo"),
-		filepath.Join("Bluey", "Bluey - S01E05.shelfvideo"),
-		filepath.Join("Bluey", "Bluey - S02E10 - Dance Mode.shelfvideo"),
+		filepath.Join("Wobble Town", "Wobble Town - S01E03 - Picnic.shelfvideo"),
+		filepath.Join("Wobble Town", "Wobble Town - S01E05.shelfvideo"),
+		filepath.Join("Wobble Town", "Wobble Town - S02E10 - Puddle Day.shelfvideo"),
 	}
 	if got := b.library(t); !slices.Equal(got, want) {
 		t.Fatalf("library %v", got)
 	}
 	// With --series, --title names the single episode.
 	b = newBatch(t, "ep S03E01.mp4")
-	b.run(t, "--series", "Bluey", "--title", "Stickbird", "--dest", b.dest, filepath.Join(b.in, "ep S03E01.mp4"))
-	if got := b.library(t); !slices.Equal(got, []string{filepath.Join("Bluey", "Bluey - S03E01 - Stickbird.shelfvideo")}) {
+	b.run(t, "--series", "Wobble Town", "--title", "Kite Race", "--dest", b.dest, filepath.Join(b.in, "ep S03E01.mp4"))
+	if got := b.library(t); !slices.Equal(got, []string{filepath.Join("Wobble Town", "Wobble Town - S03E01 - Kite Race.shelfvideo")}) {
 		t.Fatalf("library %v", got)
 	}
 }
 
 func TestPrepareSeriesNamesAFileWithoutSeasonAndEpisodeByItsTitle(t *testing.T) {
-	b := newBatch(t, "Bluey S01E01.mp4", "Coke.Studio.Piya.Ghar.Aaya.1080p.webm", "1080p.mp4")
+	b := newBatch(t, "Wobble Town S01E01.mp4", "Kitchen.Band.Rainy.Song.1080p.webm", "1080p.mp4")
 	if code, _, stderr := b.run(t, "--series", "Music", "--dest", b.dest, b.in); code != 0 {
 		t.Fatal(stderr)
 	}
 	want := []string{
 		filepath.Join("Music", "Music - 1080p.shelfvideo"),
-		filepath.Join("Music", "Music - Coke Studio Piya Ghar Aaya.shelfvideo"),
+		filepath.Join("Music", "Music - Kitchen Band Rainy Song.shelfvideo"),
 		filepath.Join("Music", "Music - S01E01.shelfvideo"),
 	}
 	if got := b.library(t); !slices.Equal(got, want) {
 		t.Fatalf("library %v", got)
 	}
 	// --title names it.
-	b = newBatch(t, "einaudi.webm")
-	b.run(t, "--series", "Music", "--title", "Ludovico Einaudi - Tiny Desk", "--dest", b.dest, b.in)
-	if got := b.library(t); !slices.Equal(got, []string{filepath.Join("Music", "Music - Ludovico Einaudi - Tiny Desk.shelfvideo")}) {
+	b = newBatch(t, "teaspoons.webm")
+	b.run(t, "--series", "Music", "--title", "The Teaspoon Trio - Rainy Song", "--dest", b.dest, b.in)
+	if got := b.library(t); !slices.Equal(got, []string{filepath.Join("Music", "Music - The Teaspoon Trio - Rainy Song.shelfvideo")}) {
 		t.Fatalf("library %v", got)
 	}
 }
