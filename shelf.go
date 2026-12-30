@@ -50,17 +50,19 @@ func fingerprint(path string) (string, error) {
 }
 
 // shelf: the prepared videos under a folder, by source and, for files without
-// one, by title (case-insensitive, as the app compares titles).
+// one, by title (case-insensitive, as the app compares titles). planned: the
+// files a dry run would have written (lowercase, as a Mac's disk compares them).
 type shelf struct {
 	root     string
 	bySource map[string]string
 	byTitle  map[string]string
+	planned  map[string]bool
 }
 
 // readShelf reads only the header of each file under root; files it can't
 // read are left out.
 func readShelf(root string) *shelf {
-	s := &shelf{root: root, bySource: map[string]string{}, byTitle: map[string]string{}}
+	s := &shelf{root: root, bySource: map[string]string{}, byTitle: map[string]string{}, planned: map[string]bool{}}
 	filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if err != nil || !d.Type().IsRegular() || !isContainer(path) {
 			return nil
@@ -106,8 +108,31 @@ func (s *shelf) find(source, title string) (string, bool) {
 	if !ok {
 		return "", false
 	}
+	return s.relative(path), true
+}
+
+func (s *shelf) relative(path string) string {
 	if rel, err := filepath.Rel(s.root, path); err == nil {
-		return rel, true
+		return rel
 	}
-	return path, true
+	return path
+}
+
+// freeTitle: the title a video that find doesn't know gets in dest: its own,
+// or with " (2)", " (3)"… when other videos have it. false: the file with this
+// title doesn't name its original, so it may well be this video.
+func (s *shelf) freeTitle(dest, title string) (string, bool) {
+	free := title
+	for n := 2; ; n++ {
+		out := filepath.Join(dest, free+ext)
+		if _, err := os.Stat(out); err == nil {
+			if m, ok := readMetadata(out); n == 2 && (!ok || m.Source == "") {
+				return "", false
+			}
+		} else if !s.planned[strings.ToLower(out)] {
+			return free, true
+		}
+		number := fmt.Sprintf(" (%d)", n)
+		free = shortenTo(title, maxTitle-len(number)) + number
+	}
 }

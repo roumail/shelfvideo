@@ -242,8 +242,9 @@ func (w *progressLine) Write(b []byte) (int, error) {
 }
 
 // prepare writes dest/<title>.shelfvideo from input, saying what it does line by
-// line. skipped: the title was already there, or this original is already on
-// the shelf (renamed or moved since, maybe), which then also knows the new file.
+// line. skipped: this original is already on the shelf (renamed or moved since,
+// maybe). A title another video has gets a number. The shelf then also knows
+// the new file.
 func prepare(t toolset, input, dest, title string, dryRun bool, say func(string), on *shelf) (skipped bool, err error) {
 	if info, err := os.Stat(input); err != nil || !info.Mode().IsRegular() {
 		return false, fmt.Errorf("no such file: %s", input)
@@ -251,21 +252,33 @@ func prepare(t toolset, input, dest, title string, dryRun bool, say func(string)
 	if len(title) > maxTitle {
 		return false, fmt.Errorf("title too long for the container (max 95 bytes; an accented letter counts as 2): %s", title)
 	}
-	out := filepath.Join(dest, title+ext)
-	if _, err := os.Stat(out); err == nil {
-		say("already prepared: " + title)
-		return true, nil
-	}
 	source, err := fingerprint(input)
 	if err != nil {
 		return false, fmt.Errorf("can't read %s: %v", input, err)
 	}
 	if at, ok := on.find(source, title); ok {
-		say("already prepared, now at: " + at)
+		if at == on.relative(filepath.Join(dest, title+ext)) {
+			say("already prepared: " + title)
+		} else {
+			say("already prepared, now at: " + at)
+		}
 		return true, nil
 	}
-	if err := prepareNew(t, input, dest, title, out, source, dryRun, say); err != nil || dryRun {
+	free, ok := on.freeTitle(dest, title)
+	if !ok {
+		say("already prepared: " + title)
+		return true, nil
+	}
+	if free != title {
+		say("another video has this title; this one is: " + free)
+		title = free
+	}
+	out := filepath.Join(dest, title+ext)
+	if err := prepareNew(t, input, dest, title, out, source, dryRun, say); err != nil {
 		return false, err
+	}
+	if dryRun {
+		on.planned[strings.ToLower(out)] = true
 	}
 	on.add(out, metadata{Format: container.Format, Title: title, Source: source})
 	return false, nil
@@ -444,13 +457,16 @@ func tidy(name string) string {
 	return edges.ReplaceAllString(name, "")
 }
 
-// shorten: a title cut at a word boundary to fit maxTitle bytes, trailing
+// shorten: a title cut to fit the container.
+func shorten(title string) string { return shortenTo(title, maxTitle) }
+
+// shortenTo: a title cut at a word boundary to fit max bytes, trailing
 // separators dropped. A single word too long is cut at a letter boundary.
-func shorten(title string) string {
-	if len(title) <= maxTitle {
+func shortenTo(title string, max int) string {
+	if len(title) <= max {
 		return title
 	}
-	cut := title[:maxTitle]
+	cut := title[:max]
 	for !utf8.ValidString(cut) {
 		cut = cut[:len(cut)-1]
 	}
