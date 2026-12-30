@@ -59,6 +59,78 @@ func TestPrepareSkipsAnOriginalGivenTwiceInOneBatch(t *testing.T) {
 	}
 }
 
+// Regression: a different video whose title was already on the shelf was
+// reported as "already prepared" and never reached it.
+func TestPrepareNumbersADifferentVideoWithATitleAlreadyThere(t *testing.T) {
+	b := newBatch(t, "A/S01E03.mp4", "B/S01E03.mp4", "C/S01E03.mp4")
+	code, stdout, stderr := b.run(t, "--dest", b.dest, b.in)
+	if code != 0 {
+		t.Fatal(stderr)
+	}
+	want := []string{"S01E03 (2).shelfvideo", "S01E03 (3).shelfvideo", "S01E03.shelfvideo"}
+	if got := b.library(t); !slices.Equal(got, want) {
+		t.Fatalf("library %v, stdout %q", got, stdout)
+	}
+	for _, line := range []string{"another video has this title; this one is: S01E03 (2)", "prepared: 3   skipped (already there): 0"} {
+		if !strings.Contains(stdout, line) {
+			t.Fatalf("stdout %q lacks %q", stdout, line)
+		}
+	}
+	// Each file is its own video, titled as it is named.
+	for file, original := range map[string]string{"S01E03": "A", "S01E03 (2)": "B", "S01E03 (3)": "C"} {
+		m, ok := readMetadata(filepath.Join(b.dest, file+ext))
+		source, _ := fingerprint(filepath.Join(b.in, original, "S01E03.mp4"))
+		if !ok || m.Title != file || m.Source != source {
+			t.Fatalf("%s: metadata %+v, want source %q", file, m, source)
+		}
+	}
+	// Running it again knows all three, and writes nothing.
+	_, stdout, _ = b.run(t, "--dest", b.dest, b.in)
+	if got := b.library(t); !slices.Equal(got, want) || !strings.Contains(stdout, "prepared: 0   skipped (already there): 3") {
+		t.Fatalf("again: library %v, stdout %q", got, stdout)
+	}
+}
+
+func TestPrepareNumbersATypedTitleAndFitsTheNumberIn(t *testing.T) {
+	b := newBatch(t, "A.mp4", "B.mp4")
+	long := strings.Repeat("Word ", 18) + "Final" // 95 bytes, the most a title can have
+	for _, name := range []string{"A.mp4", "B.mp4"} {
+		if code, _, stderr := b.run(t, "--title", long, "--dest", b.dest, filepath.Join(b.in, name)); code != 0 {
+			t.Fatal(stderr)
+		}
+	}
+	want := []string{strings.TrimSpace(strings.Repeat("Word ", 18)) + " (2)" + ext, long + ext}
+	if got := b.library(t); !slices.Equal(got, want) {
+		t.Fatalf("library %q, want %q", got, want)
+	}
+}
+
+func TestPrepareDryRunNumbersTitlesAsARealRunWould(t *testing.T) {
+	b := newBatch(t, "A/S01E03.mp4", "B/S01E03.mp4")
+	os.WriteFile(filepath.Join(b.in, "Same as A.mp4"), []byte("source video A/S01E03.mp4"), 0o644)
+	_, stdout, _ := b.run(t, "--dry-run", "--dest", b.dest, b.in)
+	for _, name := range []string{"S01E03", "S01E03 (2)"} {
+		if !strings.Contains(stdout, "would write: "+filepath.Join(b.dest, name+ext)+"\n") {
+			t.Fatalf("stdout %q lacks %q", stdout, name)
+		}
+	}
+	if !strings.Contains(stdout, "would prepare: 2   skipped (already there): 1") {
+		t.Fatalf("stdout %q", stdout)
+	}
+	if got := b.library(t); len(got) != 0 {
+		t.Fatalf("library %v", got)
+	}
+}
+
+func TestPrepareSkipsATitleWhoseFileDoesNotNameItsOriginal(t *testing.T) {
+	b := newBatch(t, "Film.mp4")
+	os.WriteFile(filepath.Join(b.dest, "Film.shelfvideo"), []byte("unreadable"), 0o644)
+	_, stdout, _ := b.run(t, "--dest", b.dest, b.in)
+	if got := b.library(t); !slices.Equal(got, []string{"Film.shelfvideo"}) || !strings.Contains(stdout, "already prepared: Film") {
+		t.Fatalf("library %v, stdout %q", got, stdout)
+	}
+}
+
 func TestPrepareKnowsFilesFromBeforeTheFingerprintByTitle(t *testing.T) {
 	b := newBatch(t, "Film.mp4", "Other.mp4")
 	// "Film", packed without a source, has since been moved into a folder.

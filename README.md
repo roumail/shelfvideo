@@ -213,6 +213,8 @@ Shelf/
   file renamed or moved into a folder on the shelf since is still found
   ("already prepared, now at: …"). Files made before the fingerprint are
   found by their title, anywhere on the shelf.
+- **Numbers** a different video whose title is already taken in its folder:
+  `S01E03 (2)`, then `S01E03 (3)`… Rename the files as you like afterwards.
 - Keeps going if one video fails, and prints a summary at the end
   (exit code is non-zero if anything failed).
 

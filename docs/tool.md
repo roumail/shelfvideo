@@ -35,7 +35,13 @@ implementing until `go test` is green.
   A container other than mp4 / m4v / mov is always re-encoded.
 - **Parts:** `video.mp4` and `audio.mp4` from Shaka Packager, `<Title>.mpd`,
   and `poster.jpg` from 10% into the video, 640 pixels wide.
-- **Already there:** a title whose `.shelfvideo` exists in DIR is skipped.
+- **Already there:** a video already on the shelf is skipped, whatever its file
+  is now called and wherever it is: each file names its original (a
+  fingerprint). A file that doesn't (from before the fingerprint, or
+  unreadable) counts as this video when it has its title.
+- **Same title, different video:** the new one gets a number, `<Title> (2)`,
+  then `(3)`…, and the tool says so. A title too long for the number is cut at a
+  word to fit it, also one given with `--title`.
 - **All or nothing:** work happens in a temporary folder and the finished file
   is moved into DIR in one step; a failed or interrupted run leaves nothing.
 - **`--dry-run`:** prints, per track, whether it would be copied or
