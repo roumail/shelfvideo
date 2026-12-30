@@ -26,11 +26,12 @@ Google Cloud project, is a one-time job: [docs/shelf-setup.md](docs/shelf-setup.
    ```bash
    tools/run_prepare.sh "<the file>"                       # title from the file name
    tools/run_prepare.sh --title "Robot Picnic 2" "<the file>"
-   tools/run_prepare.sh --series "Marble Mice" "<a folder>"
+   tools/run_prepare.sh "<a folder>"                       # every video in it
    ```
    Add `--tmux` for a long film: it keeps running after the terminal closes.
-2. Google Drive for desktop uploads `Shelf/<Title>.shelfvideo` (or
-   `Shelf/<Series>/...`); its menu-bar icon says when it's done.
+2. Google Drive for desktop uploads `Shelf/<Title>.shelfvideo`; its menu-bar
+   icon says when it's done. For a series, move its files into a folder on the
+   shelf (see [Series](#series)).
 3. Add it in the app.
 
 Keep the originals: they are what you prepare again from, if ever needed.
@@ -58,7 +59,7 @@ docker run --rm -it --user "$(id -u):$(id -g)" \
   shelf-prepare /in/Robot.Picnic.2.2019.1080p.WEB-DL.mkv
 ```
 
-- A whole folder: `shelf-prepare /in`. A series: `shelf-prepare --series "Wobble Town" "/in/Wobble Town"`.
+- A whole folder: `shelf-prepare /in`. One series: `shelf-prepare "/in/Wobble Town"`.
   Every option below works the same way.
 - `-it` shows the re-encoding progress bar; leave it out to pipe paths in
   (`ls *.mp4 | sed 's|^|/in/|' | docker run --rm -i ... shelf-prepare`).
@@ -97,7 +98,7 @@ echo 'export PATH="$HOME/bin:$PATH"' >> ~/.zshrc && source ~/.zshrc
 ## `tools/run_prepare.sh`: options and examples
 
 ```bash
-tools/run_prepare.sh [--tmux] [--dest DIR] [--title "Clean Title"] [--series "Name"] [--dry-run] INPUT...
+tools/run_prepare.sh [--tmux] [--dest DIR] [--title "Clean Title"] [--dry-run] INPUT...
 ls *.mp4 | tools/run_prepare.sh        # paths on stdin, one per line
 ```
 
@@ -105,8 +106,7 @@ ls *.mp4 | tools/run_prepare.sh        # paths on stdin, one per line
 |---|---|
 | `INPUT...` | Video files and/or folders. Folders are searched recursively for `.mp4 .m4v .mov .mkv .webm .avi`. With no `INPUT`, paths are read from stdin, one per line (`ls *.mp4 \| run_prepare`). |
 | `--dest DIR` | Where the `.shelfvideo` files go; the folder must exist. Default: `SHELF` from the environment or `.env`. |
-| `--title "…"` | Clean title for a **single** file (instead of its file name). With `--series`, the episode title. |
-| `--series "Name"` | The inputs are episodes of a series (see below). |
+| `--title "…"` | Clean title for a **single** file (instead of its file name). |
 | `--dry-run` | Says, per video, whether each track would be copied or re-encoded; writes nothing. |
 | `--tmux` / `--no-tmux` | Run the job detached in tmux, or not (see Long jobs). |
 
@@ -165,36 +165,27 @@ runs one job in the terminal anyway. Without either, the tool prints a one-line
 tip when tmux is installed.
 
 ### Series
-Pass `--series` and the episodes get titles the apps understand
-(`Name - S01E03 - Episode title`) and go into a folder per series:
-
-```bash
-run_prepare --series "Wobble Town" ~/Downloads/"Wobble Town"/  # whole season folder
-ls Wobble*.mkv | run_prepare --series "Wobble Town"               # piped
-run_prepare --series "Wobble Town" --title "Balloon Day" ep3.mkv  # name one episode yourself
-```
+A series is a folder on the shelf. Prepare the episodes like any other video,
+then make the folder in Google Drive or Finder and move them in; the tool still
+knows them there, so nothing is prepared twice.
 
 ```
 Shelf/
   Wobble Town/
-    Wobble Town - S01E01 - The Lost Kite/   (Wobble Town - S01E01 - The Lost Kite.mpd + 3 files)
-    Wobble Town - S01E03 - Balloon Day/
-  The Sleepy Teapot/                      (standalone videos stay at the top level)
+    Wobble Town - S01E01 - The Lost Kite.shelfvideo
+    Wobble Town - S01E03 - Balloon Day.shelfvideo
+  The Sleepy Teapot.shelfvideo            (standalone videos stay at the top level)
 ```
 
 - A file name with its season and episode (`S01E03`, `s1e3` or `1x03`) gets
-  the title `Name - S01E03 - Episode title`. The episode title is the text
-  after that tag, with dots/underscores turned into spaces and release tags
-  (`1080p`, `WEB-DL`, `x264`, …) cut off:
+  the title `Name - S01E03 - Episode title`, which the apps order episodes by:
   `Wobble.Town.S01E03.Balloon.Day.1080p.WEB-DL.mkv` → `Wobble Town - S01E03 - Balloon Day`.
-- Any other file gets `Name - Title`, from its tidied file name or `--title`.
-  That makes a collection without order: `run_prepare --series "Music" --title
-  "The Teaspoon Trio - Rainy Song" teaspoons.webm` → `Music - The Teaspoon Trio - Rainy Song`.
+  A part the file name doesn't have is left out: `S01E03.mkv` → `S01E03`.
 - In youtube-clone, a series is one tile: the numbered episodes in episode order,
-  then the others A–Z. Videos you prepared without `--series` join a series
-  too when their title starts with its name and ` - `
-  (`Wobble Town - Hotel Wobble` joins `Wobble Town`); a name before ` - ` that only one video has stays a
-  standalone video.
+  then the others A–Z. Videos stored on the device have no folder there: they
+  join a series when their title starts with its name and ` - `
+  (`Wobble Town - Hotel Wobble` joins `Wobble Town`); a name before ` - ` that
+  only one video has stays a standalone video.
 
 ### What it does
 - Hands the job to `shelfvideo prepare` (the Go program in the repo root,
@@ -228,7 +219,7 @@ data (home-folder paths, email addresses), `.env` files, video files and files
 over 2 MB. If `gitleaks` is installed (`brew install gitleaks`) it runs too.
 
 ## Lower-level tools
-- `tools/bin/shelfvideo prepare [--dest DIR] [--title T] [--series NAME] [--dry-run] <videos and folders…>` —
+- `tools/bin/shelfvideo prepare [--dest DIR] [--title T] [--dry-run] <videos and folders…>` —
   does all of the above; `run_prepare.sh` only builds it, fetches the packager
   and adds `--tmux`. The Go tool also packs and checks `.shelfvideo` files, and
   is planned to take over `get-packager.sh` too; see `docs/tool.md`.

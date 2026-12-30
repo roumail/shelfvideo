@@ -64,7 +64,7 @@ func main() {
 	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
 }
 
-var usage = "usage: shelfvideo prepare [--dest DIR] [--title T] [--series NAME] [--dry-run] <videos and folders…> | shelfvideo pack <prepared-parts-folder> | shelfvideo verify <file" + ext + ">"
+var usage = "usage: shelfvideo prepare [--dest DIR] [--title T] [--dry-run] <videos and folders…> | shelfvideo pack <prepared-parts-folder> | shelfvideo verify <file" + ext + ">"
 
 func run(args []string, stdout, stderr io.Writer) int {
 	return runWith(args, stdout, stderr, realTools())

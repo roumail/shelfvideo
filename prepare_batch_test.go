@@ -1,6 +1,6 @@
 package main
 
-// Stage 3 of README.md: many videos, titles and series. The tools are faked as
+// Stage 3 of README.md: many videos and their titles. The tools are faked as
 // in prepare_test.go.
 
 import (
@@ -234,48 +234,44 @@ func TestPrepareTitleOptionNamesASingleInput(t *testing.T) {
 	}
 }
 
-func TestPrepareSeriesNamesEpisodesAndFilesThemInTheSeriesFolder(t *testing.T) {
-	b := newBatch(t,
-		"Wobble.Town.S01E03.Picnic.1080p.WEB.mkv",
-		"wobble town s2e10 - Puddle Day.mp4",
-		"Wobble Town 1x05.mp4",
-	)
-	if code, _, stderr := b.run(t, "--series", "Wobble Town", "--dest", b.dest, b.in); code != 0 {
+func TestPrepareNamesAnEpisodeByItsSeasonAndEpisode(t *testing.T) {
+	for stem, want := range map[string]string{
+		"Wobble.Town.S01E03.Picnic.1080p.WEB":         "Wobble Town - S01E03 - Picnic",
+		"wobble town s2e10 - Puddle Day":              "wobble town - S02E10 - Puddle Day",
+		"Wobble_Town_1x05":                            "Wobble Town - S01E05",
+		"[GRP] Wobble Town - 1x05 - Kite Race [720p]": "Wobble Town - S01E05 - Kite Race",
+		"Wobble Town - S01E03 - Picnic":               "Wobble Town - S01E03 - Picnic",
+		"Mr. Button S01E03 [aB3dE5fG7hI]":             "Mr. Button - S01E03",
+		"S01E03":                                      "S01E03",
+		"s1e3.Picnic":                                 "S01E03 - Picnic",
+		"Wobble Town (S01E03) Picnic":                 "Wobble Town - S01E03 - Picnic",
+		"Wobble Town [1x05] [720p]":                   "Wobble Town - S01E05",
+		"Café S01E03":                                 "Café - S01E03",
+		// Not episodes.
+		"CaféS01E03":                              "CaféS01E03",
+		"Monster Truck 4x4":                       "Monster Truck 4x4",
+		"Robot.Picnic.2019.DD5.1x264-GRP":         "Robot Picnic 2019",
+		"Robot Picnic 1280x720":                   "Robot Picnic 1280x720",
+		"Kitchen Band - Rainy Song [a-S1E2-xyz9]": "Kitchen Band - Rainy Song",
+		"Bus2E3 Song":                             "Bus2E3 Song",
+		"1080p":                                   "1080p",
+	} {
+		if got := titleFrom(stem); got != want {
+			t.Errorf("titleFrom(%q) = %q, want %q", stem, got, want)
+		}
+	}
+	// They go on the shelf itself, next to the other videos; folders are made there.
+	b := newBatch(t, "Wobble.Town.S01E03.Picnic.1080p.WEB.mkv", "Robot.Picnic.2.2019.1080p.mkv")
+	if code, _, stderr := b.run(t, "--dest", b.dest, b.in); code != 0 {
 		t.Fatal(stderr)
 	}
-	want := []string{
-		filepath.Join("Wobble Town", "Wobble Town - S01E03 - Picnic.shelfvideo"),
-		filepath.Join("Wobble Town", "Wobble Town - S01E05.shelfvideo"),
-		filepath.Join("Wobble Town", "Wobble Town - S02E10 - Puddle Day.shelfvideo"),
-	}
-	if got := b.library(t); !slices.Equal(got, want) {
+	if got := b.library(t); !slices.Equal(got, []string{"Robot Picnic 2 2019.shelfvideo", "Wobble Town - S01E03 - Picnic.shelfvideo"}) {
 		t.Fatalf("library %v", got)
 	}
-	// With --series, --title names the single episode.
+	// --title is used as typed.
 	b = newBatch(t, "ep S03E01.mp4")
-	b.run(t, "--series", "Wobble Town", "--title", "Kite Race", "--dest", b.dest, filepath.Join(b.in, "ep S03E01.mp4"))
-	if got := b.library(t); !slices.Equal(got, []string{filepath.Join("Wobble Town", "Wobble Town - S03E01 - Kite Race.shelfvideo")}) {
-		t.Fatalf("library %v", got)
-	}
-}
-
-func TestPrepareSeriesNamesAFileWithoutSeasonAndEpisodeByItsTitle(t *testing.T) {
-	b := newBatch(t, "Wobble Town S01E01.mp4", "Kitchen.Band.Rainy.Song.1080p.webm", "1080p.mp4")
-	if code, _, stderr := b.run(t, "--series", "Music", "--dest", b.dest, b.in); code != 0 {
-		t.Fatal(stderr)
-	}
-	want := []string{
-		filepath.Join("Music", "Music - 1080p.shelfvideo"),
-		filepath.Join("Music", "Music - Kitchen Band Rainy Song.shelfvideo"),
-		filepath.Join("Music", "Music - S01E01.shelfvideo"),
-	}
-	if got := b.library(t); !slices.Equal(got, want) {
-		t.Fatalf("library %v", got)
-	}
-	// --title names it.
-	b = newBatch(t, "teaspoons.webm")
-	b.run(t, "--series", "Music", "--title", "The Teaspoon Trio - Rainy Song", "--dest", b.dest, b.in)
-	if got := b.library(t); !slices.Equal(got, []string{filepath.Join("Music", "Music - The Teaspoon Trio - Rainy Song.shelfvideo")}) {
+	b.run(t, "--title", "Kite Race 1x05", "--dest", b.dest, b.in)
+	if got := b.library(t); !slices.Equal(got, []string{"Kite Race 1x05.shelfvideo"}) {
 		t.Fatalf("library %v", got)
 	}
 }

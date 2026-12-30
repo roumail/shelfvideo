@@ -16,7 +16,7 @@ implementing until `go test` is green.
 |---|---|---|---|
 | 1 | `shelfvideo pack <parts-folder>`, `shelfvideo verify <file>` | `tools/pack.sh` | built |
 | 2 | `shelfvideo prepare --dest DIR <video>` | `tools/prepare.sh` (deleted) | built |
-| 3 | `shelfvideo prepare <videos and folders…>` with titles and series | the work of `tools/run_prepare.sh` (now a launcher: see below) | built |
+| 3 | `shelfvideo prepare <videos and folders…>` with titles | the work of `tools/run_prepare.sh` (now a launcher: see below) | built |
 | 4 | the pinned Shaka Packager, downloaded and checked by the tool | `tools/get-packager.sh` | specified |
 
 ## Stage 2: prepare one video
@@ -43,9 +43,9 @@ implementing until `go test` is green.
 - **Progress:** a re-encode shows percentage, time done / total and ETA on a
   terminal; without a terminal (CI, logs) it prints only start and end lines.
 
-## Stage 3: many videos, titles and series
+## Stage 3: many videos and their titles
 
-`shelfvideo prepare [--dest DIR] [--title T] [--series NAME] <videos and folders…>`
+`shelfvideo prepare [--dest DIR] [--title T] <videos and folders…>`
 
 - **Inputs:** files and folders; folders are searched recursively for
   .mp4 .m4v .mov .mkv .webm .avi, in path order. A file given by name is
@@ -61,10 +61,13 @@ implementing until `go test` is green.
   that is over 95 bytes is cut at a word to fit, and the tool says so; a
   `--title` over 95 bytes is refused. Any letters work (accents, other
   scripts); in UTF-8 an accented letter takes 2 bytes or more.
-- **Series:** with `--series NAME`, a file name carrying its season and
-  episode (S01E03, s1e3, 1x03) gets the title
-  "NAME - S01E03 - Episode title"; any other gets "NAME - Title" (the tidied
-  file name, or `--title`). The files go in `DIR/NAME/`.
+- **Episodes:** a file name carrying its season and episode (S01E03, s1e3,
+  1x03) gives "Name - S01E03 - Episode title", which the apps order episodes
+  by; a part the file name doesn't have is left out ("S01E03.mkv" →
+  "S01E03"). They must stand on their own, and 1x03 needs its two digits, so
+  "4x4" and "1280x720" aren't episodes. `--title` is used as typed.
+- **Folders:** files go in DIR itself. Series are folders made on the shelf,
+  in Google Drive or Finder; a file moved there is still known.
 - **Batch:** one failure (including an input that isn't there) doesn't stop
   the rest. Each video starts with `== <Title>`; the summary is
   `prepared: N   skipped (already there): N   failed: N   → DIR` (with
